@@ -1,13 +1,11 @@
 import json
 import sys, random, locale
-from io import BytesIO
+from covers import Covers, UNKNOWN
 from pathlib import Path
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtSlot, pyqtProperty, pyqtClassInfo, QSize, QRect, QMetaType
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QCursor, QFont, QShortcut, QKeySequence
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFileDialog, QStackedWidget, QComboBox, QListWidget, QListWidgetItem, QStyledItemDelegate, QStyle
 import mpv
-from PIL import Image
-from mutagen import File as MutagenFile
 AUDIO_EXTS = {".mp3", ".flac", ".wav", ".ogg", ".m4a", ".opus", ".aac", ".wma"}
 VIDEO_EXTS = {".mp4", ".mkv", ".avi", ".webm", ".mov", ".m4v", ".wmv"}
 ALL_EXTS = AUDIO_EXTS | VIDEO_EXTS
@@ -38,75 +36,19 @@ def load_theme_mode():
     except Exception:
         return "vetro_scuro"
 
-def save_theme_mode(mode):
+def save_setting(key, value):
     try:
         SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
         d = {}
         if SETTINGS_PATH.exists():
             try: d = json.loads(SETTINGS_PATH.read_text())
             except Exception: d = {}
-        d["theme"] = mode
+        d[key] = value
         SETTINGS_PATH.write_text(json.dumps(d, indent=2))
     except Exception:
         pass
 
 
-_COVER_CACHE = {}
-
-def _find_local_cover(media_path):
-    mp = Path(media_path)
-    key = (str(mp.parent), mp.stem.lower())
-    if key in _COVER_CACHE:
-        return _COVER_CACHE[key]
-    candidates = [
-        mp.with_suffix(".jpg"), mp.with_suffix(".jpeg"), mp.with_suffix(".png"), mp.with_suffix(".webp"),
-    ]
-    for name in ("cover", "folder", "front", "artwork", "album"):
-        for ext in (".jpg", ".jpeg", ".png", ".webp"):
-            candidates.append(mp.parent / f"{name}{ext}")
-    found = None
-    for c in candidates:
-        if c.is_file():
-            pix = QPixmap(str(c))
-            if not pix.isNull():
-                found = pix
-                break
-    _COVER_CACHE[key] = found
-    return found
-
-def _colors_from_pix(pix):
-    img = pix.scaled(24, 24).toImage()
-    if img.isNull():
-        return QColor(43, 27, 18), QColor(112, 78, 38)
-    c_top = QColor(img.pixel(4, 4))
-    c_bot = QColor(img.pixel(img.width() - 5, img.height() - 5))
-    return c_top.darker(155), c_bot.darker(135)
-
-def meta(path):
-    p = Path(path); title, artist, album, cover = p.stem, "Artista sconosciuto", "", None
-    try:
-        a = MutagenFile(path, easy=False)
-        if a and a.tags:
-            t = a.tags
-            title = str(t["TIT2"]) if "TIT2" in t else (str(t["title"][0]) if "title" in t else (str(t["\xa9nam"][0]) if "\xa9nam" in t else title))
-            artist = str(t["TPE1"]) if "TPE1" in t else (str(t["artist"][0]) if "artist" in t else (str(t["\xa9ART"][0]) if "\xa9ART" in t else artist))
-            album = str(t["TALB"]) if "TALB" in t else (str(t["album"][0]) if "album" in t else (str(t["\xa9alb"][0]) if "\xa9alb" in t else album))
-            if hasattr(a, "pictures") and a.pictures: cover = a.pictures[0].data
-            elif "covr" in t and t["covr"]: cover = bytes(t["covr"][0])
-            else:
-                for k in t.keys():
-                    if k.startswith("APIC"): cover = t[k].data; break
-    except Exception: pass
-    pix = None; c1, c2 = QColor(68, 52, 74), QColor(28, 30, 44)
-    if cover:
-        try:
-            im = Image.open(BytesIO(cover)).convert("RGB"); sm = im.resize((32, 32)); px = list(sm.getdata())
-            top, bot = px[:512], px[512:]
-            c1 = QColor(int(sum(x[0] for x in top)/512*0.55), int(sum(x[1] for x in top)/512*0.55), int(sum(x[2] for x in top)/512*0.55))
-            c2 = QColor(int(sum(x[0] for x in bot)/512*0.35), int(sum(x[1] for x in bot)/512*0.35), int(sum(x[2] for x in bot)/512*0.35))
-            buf = BytesIO(); im.save(buf, format="PNG"); pix = QPixmap(); pix.loadFromData(buf.getvalue())
-        except Exception: pass
-    return title, artist, album, pix, c1, c2
 def round_pix(pix, size, rad):
     sc = pix.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
     cr = sc.copy((sc.width()-size)//2, (sc.height()-size)//2, size, size)
@@ -173,41 +115,38 @@ class MprisPlayerAdaptor(QDBusAbstractAdaptor):
 
 PL_WIDTH = 300
 COVER = 190
-_TAG_CACHE = {}
-
-def track_info(path):
-    if path not in _TAG_CACHE:
-        title, artist, dur = Path(path).stem, "Artista sconosciuto", ""
-        try:
-            a = MutagenFile(path, easy=True)
-            if a is not None:
-                if a.tags:
-                    title = str((a.tags.get("title") or [title])[0])
-                    artist = str((a.tags.get("artist") or [artist])[0])
-                if getattr(a.info, "length", 0): dur = fmt(a.info.length)
-        except Exception: pass
-        if Path(path).suffix.lower() in VIDEO_EXTS and artist == "Artista sconosciuto": artist = "Video"
-        _TAG_CACHE[path] = (title, artist, dur)
-    return _TAG_CACHE[path]
-
 class TrackDelegate(QStyledItemDelegate):
     def __init__(self, win, parent):
         super().__init__(parent); self.win = win
     def sizeHint(self, opt, index): return QSize(0, 56)
     def paint(self, p, opt, index):
         row = index.row(); current = row == self.win.idx
-        title, artist, dur = track_info(index.data(Qt.ItemDataRole.UserRole))
+        path = index.data(Qt.ItemDataRole.UserRole)
+        track = self.win.covers.get(path)
+        title, artist = (track.title, track.artist) if track else (Path(path).stem, UNKNOWN)
+        if artist == UNKNOWN and Path(path).suffix.lower() in VIDEO_EXTS:
+            artist = "Video"
+        dur = fmt(track.seconds) if track and track.seconds else ""
         r = opt.rect.adjusted(0, 3, 0, -3)
         fg, accent, on = self.win.th[3], self.win.th[5], self.win.th[6]
         p.save(); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
         alpha = 58 if current else 36 if opt.state & QStyle.StateFlag.State_MouseOver else 26 if opt.state & QStyle.StateFlag.State_Selected else 0
         if alpha:
             p.setBrush(QColor(*fg, alpha)); p.drawRoundedRect(r, 12, 12)
-        badge = QRect(r.left() + 10, r.center().y() - 15, 30, 30)
-        p.setBrush(QColor(accent) if current else QColor(*fg, 28)); p.drawEllipse(badge)
-        f = QFont(opt.font); f.setPixelSize(11); p.setFont(f)
-        p.setPen(QColor(on) if current else QColor(*fg, 180))
-        p.drawText(badge, Qt.AlignmentFlag.AlignCenter, "\u25b6" if current else str(row + 1))
+        badge = QRect(r.left() + 7, r.top() + 7, 36, 36)
+        f = QFont(opt.font)
+        if track and track.image is not None:
+            p.drawPixmap(badge, round_pix(QPixmap.fromImage(track.image), 36, 7))
+        else:
+            p.setBrush(QColor(accent)); p.drawRoundedRect(badge, 7, 7)
+            f.setPixelSize(18); p.setFont(f); p.setPen(QColor(on))
+            p.drawText(badge, Qt.AlignmentFlag.AlignCenter, "♪")
+        if current:
+            mark = QRect(badge.right() - 12, badge.bottom() - 12, 17, 17)
+            p.setPen(QColor(on)); p.setBrush(QColor(accent)); p.drawEllipse(mark)
+            f.setPixelSize(10); p.setFont(f)
+            p.drawText(mark, Qt.AlignmentFlag.AlignCenter, "▶")
+        f.setPixelSize(11); p.setFont(f)
         right = r.right() - 12
         p.setPen(QColor(*fg, 160))
         p.drawText(QRect(right - 48, r.top(), 48, r.height()), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dur)
@@ -228,7 +167,8 @@ class PlaylistPanel(QWidget):
         x = QPushButton("\u2715"); x.setFixedSize(26, 26); x.setToolTip("Chiudi la playlist (Esc)")
         x.setStyleSheet("QPushButton{background:rgba(255,255,255,28);color:rgba(255,255,255,210);border:none;border-radius:13px;}QPushButton:hover{background:rgba(255,255,255,55);}")
         x.clicked.connect(win.toggle_playlist); head.addWidget(x, alignment=Qt.AlignmentFlag.AlignTop); lay.addLayout(head)
-        self.list = QListWidget(); self.list.setMouseTracking(True); self.list.setItemDelegate(TrackDelegate(win, self.list))
+        self.list = QListWidget(); self.list.setUniformItemSizes(True); self.list.setMouseTracking(True); self.list.setItemDelegate(TrackDelegate(win, self.list))
+        self.list.verticalScrollBar().valueChanged.connect(win.covers.scrolled)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list.setStyleSheet("QListWidget{background:transparent;border:none;outline:none;}QScrollBar:vertical{background:transparent;width:6px;margin:0;}QScrollBar::handle:vertical{background:rgba(255,255,255,70);border-radius:3px;min-height:30px;}QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}")
@@ -356,8 +296,14 @@ class MediaPlayer(QMainWindow):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
         self._drag = None; self._seek = False; self.playlist = []; self.idx = -1; self.shuf = False; self.rep = False
-        self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = load_theme_mode(); self._last_cover_colors = (self.bg1, self.bg2)
+        self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = load_theme_mode()
         self._loaded = False
+        try:
+            online = json.loads(SETTINGS_PATH.read_text()).get("online_covers") is True
+        except Exception:
+            online = False
+        self.covers = Covers(self, ALL_EXTS, online)
+        self.covers.changed.connect(self._cover_changed)
         self._ui(); self._mpv(); self.load_playlist()
         self.tmr = QTimer(self); self.tmr.setInterval(250); self.tmr.timeout.connect(self._prog); self.tmr.timeout.connect(self.bar.sync); self.tmr.start()
         self._init_tray()
@@ -408,7 +354,35 @@ class MediaPlayer(QMainWindow):
         m = QMenu(self)
         for key, t in THEMES.items():
             a = m.addAction(t[0]); a.setCheckable(True); a.setChecked(key == self.theme_mode); a.triggered.connect(lambda _=False, k=key: self._on_theme_changed(k))
+        m.addSeparator()
+        action = m.addAction("Copertine online (MusicBrainz e Cover Art Archive)")
+        action.setCheckable(True); action.setChecked(self.covers.online)
+        action.toggled.connect(self._online_covers)
         m.exec(QCursor.pos())
+
+    def _online_covers(self, enabled):
+        save_setting("online_covers", enabled)
+        self.covers.enable(enabled)
+        self.pl_panel.list.viewport().update()
+
+    def _cover_changed(self, path):
+        if self._closing:
+            return
+        self.pl_panel.list.viewport().update()
+        if path != self.covers.current:
+            return
+        track = self.covers.get(path)
+        self.lt.setText(track.title if track else Path(path).stem)
+        self.la.setText(track.artist if track else UNKNOWN)
+        self.lb.setText(track.album if track else "")
+        if track and track.image is not None:
+            self.cov.setPixmap(round_pix(QPixmap.fromImage(track.image), COVER, 18))
+        else:
+            self.cov.setText("♪")
+        self._style_cover()
+        self.bar.sync()
+        self._sync_mpris()
+
     def _style_cover(self):
         if not self.cov.pixmap().isNull(): self.cov.setStyleSheet("background:transparent;"); return
         self.cov.setStyleSheet(f"background:{self.th[5]};color:{self.th[6]};border-radius:18px;font-size:{'56px' if self.cov.text() == chr(9834) else '15px'};")
@@ -532,7 +506,7 @@ class MediaPlayer(QMainWindow):
         if not self.isMaximized(): self.resize(width + extra, height)
 
     def _on_theme_changed(self, mode):
-        self.theme_mode = mode; save_theme_mode(mode); self._apply_theme()
+        self.theme_mode = mode; save_setting("theme", mode); self._apply_theme()
 
     def paintEvent(self, e):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
@@ -572,20 +546,9 @@ class MediaPlayer(QMainWindow):
         self.idx = i
         path = self.playlist[i]
         vid = Path(path).suffix.lower() in VIDEO_EXTS
-        t, a, al, pix, c1, c2 = meta(path)
-        if pix is None or (hasattr(pix, "isNull") and pix.isNull()):
-            pix = _find_local_cover(path)
-            if pix is not None:
-                c1, c2 = _colors_from_pix(pix)
-        self.lt.setText(t); self.la.setText(a); self.lb.setText(al)
-        self._last_cover_colors = (c1, c2); self._apply_theme()
-        if vid: self.stage.setCurrentIndex(1)
-        else:
-            self.stage.setCurrentIndex(0)
-            if pix is not None and not pix.isNull():
-                self.cov.setText(""); self.cov.setPixmap(round_pix(pix, COVER, 18)); self._style_cover()
-            else:
-                self.cov.clear(); self.cov.setText("♪"); self._style_cover()
+        self.covers.current = path
+        self._cover_changed(path)
+        self.stage.setCurrentIndex(1 if vid else 0)
         try:
             # MPV.play() discards the loadfile result, including the entry ID.
             result = self.p.command("loadfile", path.encode(mpv.fs_enc), "replace")
@@ -614,11 +577,13 @@ class MediaPlayer(QMainWindow):
         del self.playlist[i]
         if i < self.idx: self.idx -= 1
         if not self.playlist:
+            self.covers.current = None
             self.idx = -1; self._invalidate_playback(); self.p.command("stop")
             self.lt.setText("Nessun file"); self.la.setText("Apri o trascina un file"); self.lb.setText("")
             self.cov.clear(); self.cov.setText("Trascina qui\naudio o video"); self._style_cover()
             self.stage.setCurrentIndex(0); self.bplay.setText("\u25b6"); self.sl.setValue(0); self.le.setText("0:00"); self.lr.setText("-0:00")
         elif current:
+            self.covers.current = None
             self.idx = min(i, len(self.playlist) - 1)
             if self._loaded or self._loading:
                 paused = self.p.pause; self.play_i(self.idx)
@@ -642,6 +607,7 @@ class MediaPlayer(QMainWindow):
     def toggle_playlist(self):
         pl = self.pl_panel; opening = pl.isHidden()
         pl.setVisible(opening); self._fit()
+        if not opening: self.covers.scrolled()
         if not self.isMaximized(): self.move(self.x() + (-PL_WIDTH if opening else PL_WIDTH), self.y())
         if opening: pl.refresh(); pl.list.setFocus()
     def _refresh_playlist(self):
@@ -724,6 +690,7 @@ class MediaPlayer(QMainWindow):
         self.close(); QApplication.quit()
     def closeEvent(self, e):
         self._closing = True
+        self.covers.enable(False)
         self.tmr.stop()
         self._invalidate_playback()
         if getattr(self, "tray", None): self.tray.hide()
