@@ -1,0 +1,290 @@
+<p align="center">
+  <img src="icon.png" width="128" height="128" alt="DracoWave logo">
+</p>
+
+<h1 align="center">DracoWave</h1>
+
+<p align="center">
+  <strong>A Linux desktop player for your local music and video collection</strong>
+</p>
+
+<p align="center">
+  <a href="RELEASE-v0.1.0-beta.md"><img src="https://img.shields.io/badge/version-v0.1.0--beta-7957d5" alt="Version v0.1.0-beta"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-238636" alt="License GPL-3.0-only"></a>
+  <img src="https://img.shields.io/badge/Linux-x86__64-30363d?logo=linux&amp;logoColor=white" alt="Linux x86-64">
+  <img src="https://img.shields.io/badge/Python-3.14-3776ab?logo=python&amp;logoColor=white" alt="Python 3.14">
+</p>
+
+DracoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
+
+> [!IMPORTANT]
+> **The first public prerelease, v0.1.0-beta, is source only.** No precompiled executable is distributed. You can [run the source](#installation) directly or [build a Linux executable](#build-a-local-executable) for personal use. The archive instructions in INSTALL.md refer to an internal test package.
+
+[Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
+
+## Features
+
+- **Music and video** — Play local files with libmpv, seek through a track, adjust volume, shuffle playback or repeat the current item.
+- **Playlists** — Create, name, duplicate and export multiple lists. DracoWave automatically saves changes, the active list and each list’s selected track.
+- **Artwork** — See embedded images, nearby cover files and playlist thumbnails. Online lookup is optional and off by default.
+- **Appearance** — Choose among nine themes across the Vetro, Ghiera and Barra layouts.
+- **Desktop controls** — Use MPRIS playback controls and the system tray on compatible desktops.
+
+### Media formats
+
+DracoWave recognizes the following file extensions when adding media. Playback depends on the container, codecs and installed libmpv build. Individual format and codec combinations have not all been tested.
+
+| Media | Recognized extensions |
+| --- | --- |
+| Audio | `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.opus`, `.aac`, `.wma` |
+| Video | `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`, `.wmv` |
+
+## Screenshots
+
+Desktop captures are pending for this prerelease.
+
+### Vetro
+
+<!-- Insert a real Vetro screenshot here once it is in the repository. -->
+Available themes include **Vetro Chiaro**, **Vetro Scuro** and **Vetro Tramonto**.
+
+### Ghiera
+
+<!-- Insert a real Ghiera screenshot here once it is in the repository. -->
+Available themes include **Ghiera Ghiaccio**, **Ghiera Notte** and **Ghiera Drago**.
+
+### Barra
+
+<!-- Insert a real Barra screenshot here once it is in the repository. -->
+Available themes include **Barra Chiaro**, **Barra Scuro** and **Barra Drago**.
+
+## System requirements
+
+| Component | Reference environment and requirements |
+| --- | --- |
+| Linux | **CachyOS x86-64** is the tested platform. Arch Linux uses the same installation steps below and has not been tested independently. Other distributions and architectures are unverified. |
+| Desktop | A graphical session, working graphics drivers and audio output. MPRIS uses the session D-Bus. Tray controls require a desktop with system tray support. |
+| Python | Python 3.14.10 was tested. No minimum version has been established. |
+| Playback | Install the system `mpv` package, including the shared libmpv library. The reference version is mpv 0.42.0. Both source and local builds need libmpv. |
+| Interface | Qt 6 with PyQt6 6.12.2, including Qt Widgets and Qt D-Bus. The virtual environment uses the Qt runtime supplied through PyQt6 dependencies. |
+| Python libraries | [requirements.txt](requirements.txt) pins PyQt6, python-mpv 1.0.8, Mutagen 1.48.1 and Pillow 13.0.0. |
+
+## Installation
+
+Use a terminal on an up-to-date CachyOS or Arch Linux desktop. Run commands as your normal user. Only system package installation needs `sudo`. The examples use Bash and `~` means your home directory.
+
+### 1. Install system dependencies
+
+```bash
+sudo pacman -S --needed python python-pip mpv
+```
+
+### 2. Get the source
+
+Choose **one** method. Both should leave your terminal in the folder containing `player.py`, `requirements.txt` and `dracowave.spec`.
+
+**Download a ZIP from GitHub**
+
+1. Open [DracoWave releases](https://github.com/itsryu10/DracoWave/releases) and select **v0.1.0-beta**.
+2. Under **Assets**, download **Source code (zip)**.
+3. Extract the archive using your file manager. Open the extracted folder containing `player.py`, right-click an empty area and choose **Open in Terminal**.
+
+**Clone the release with Git**
+
+```bash
+sudo pacman -S --needed git
+cd "$HOME"
+git clone https://github.com/itsryu10/DracoWave.git
+cd DracoWave
+git switch --detach v0.1.0-beta
+```
+
+Git’s detached HEAD message is expected when selecting a release tag.
+
+### 3. Create a virtual environment and run DracoWave
+
+The virtual environment keeps the project’s Python packages separate from system Python.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python player.py
+```
+
+For future launches, open a terminal in the same source folder and run the following command. No activation is needed.
+
+```bash
+.venv/bin/python player.py
+```
+
+### Build a local executable
+
+This step is optional. Close the player and run these commands from the source folder. The supplied PyInstaller specification bundles the application, icon and license. Keep system mpv installed.
+
+```bash
+sudo pacman -S --needed binutils
+.venv/bin/python -m pip install PyInstaller==6.22.3
+.venv/bin/python -m PyInstaller --distpath dist/v0.1.0-beta --workpath build/v0.1.0-beta/final dracowave.spec
+./dist/v0.1.0-beta/dracowave
+```
+
+### Add DracoWave to the applications menu
+
+Close the test build. The scripts expect the executable, icon and desktop entry in their own directory. Prepare a separate copy for this version and install it for your account.
+
+```bash
+mkdir -p dist/menu-v0.1.0-beta
+cp dist/v0.1.0-beta/dracowave icon.png dracowave.desktop install.sh uninstall.sh dist/menu-v0.1.0-beta/
+sh dist/menu-v0.1.0-beta/install.sh
+```
+
+The installer puts the executable in `~/.local/bin/dracowave` and the launcher and icon under `$XDG_DATA_HOME` (default `~/.local/share`). It refuses to overwrite existing files. Search for **DracoWave** in your applications menu. Sign out and back in if the menu has not refreshed.
+
+**Keep the entire `dist/menu-v0.1.0-beta` folder unchanged.** The uninstaller compares these copies with the installed files before removing anything.
+
+### Back up your playlists
+
+Close DracoWave before backing up, updating or restoring. After saving your first playlist, run the following to create a dated copy of your library and preferences outside the project.
+
+```bash
+backup="$HOME/DracoWave-backup-$(date +%Y%m%d-%H%M%S)"
+cp -a "$HOME/.config/beatframe" "$backup" && ls -l "$backup"
+```
+
+Check that the backup contains `playlists.json`. Back up your media separately. Playlists store paths, so keep the original folder structure. To restore, close the player, make a separate backup of the current settings, then copy the saved JSON files back into `~/.config/beatframe/` using your file manager. Replacing a file discards its current contents.
+
+### Uninstall
+
+If you installed the menu entry, close DracoWave and run this from the original source folder under the same account and XDG settings.
+
+```bash
+sh dist/menu-v0.1.0-beta/uninstall.sh
+```
+
+The script removes only matching installed files. If a comparison fails, check that you have the original installation folder for that version. Your playlists, settings, cover cache and media remain in place.
+
+If you only ran from source, skip the script. Once any menu installation has been removed, you can discard the source folder and its virtual environment after checking for personal files or exports inside it.
+
+### Update to a later release
+
+1. Close the player, [back up your playlists](#back-up-your-playlists) and read the new release notes for migration instructions.
+2. If you installed the menu entry, uninstall it with the **old** version’s folder before replacing any build files.
+3. For ZIP downloads, extract the new release into a fresh folder. For Git, run the commands below in your clone and enter the exact tag shown on GitHub.
+
+   ```bash
+   git fetch --tags origin
+   read -r -p "Release tag: " release
+   git switch --detach "refs/tags/$release"
+   ```
+
+4. Follow the new release’s dependency and startup instructions. Check your playlists before discarding the backup. Rebuild and reinstall the menu entry if desired.
+
+## User guide
+
+### Add music and video
+
+Drag local files into the window or select the folder button (**Apri file o cartella**) to add a directory and its subfolders. For individual files, open **Playlist → Gestisci → Aggiungi brani…**. Double-click a playlist row to play it.
+
+### Organize playlists
+
+Open **Playlist** or **LISTA** and use the selector to switch lists. Switching stops playback. Returning restores the selected track without resuming the elapsed time.
+
+| Action | Italian control |
+| --- | --- |
+| Create a list | **Gestisci → Nuova playlist…** |
+| Rename or copy the active list | **Gestisci → Rinomina…** or **Duplica…** |
+| Remove a selected track | **Rimuovi brano** or **Delete** with the list focused |
+| Delete a list | **Gestisci → Elimina…** |
+| Save the library immediately | **Salva playlist** |
+| Export the active list’s paths and track index | **Gestisci → Esporta JSON…** |
+
+Removing entries or deleting playlists leaves the original media on disk. A single-list export does not contain the full library.
+
+### Control playback and appearance
+
+Use **Play / Pausa**, **Precedente** and **Successivo** to control playback. Drag the progress slider to seek and the volume slider to adjust sound. Toggle **Casuale** for shuffle or **Ripeti brano** to loop the current item.
+
+Open **Tema**, **TEMA** or the palette button (**Cambia tema**). Choose a theme by its full name. The first word selects the [layout](#screenshots), so choosing **Barra Scuro** also switches to the compact bar. DracoWave remembers the selection.
+
+On supported desktops, use the tray menu for playback, **Mostra / Nascondi** to show or hide the window and **Esci** to quit. MPRIS exposes playback status, title and artist to desktop clients and supports basic transport controls.
+
+### Manage cover art
+
+DracoWave looks for embedded art first, then nearby images, then cached downloads. To supply artwork yourself, place an image beside the track.
+
+- For one track, match its base name, for example `Sunrise.flac` and `Sunrise.jpg`.
+- For an album, use `cover`, `folder`, `front`, `artwork` or `album` with a lowercase `.jpg`, `.jpeg`, `.png` or `.webp` extension. In folders with multiple media files, the album tag must match the folder name for shared artwork to apply, ignoring case.
+
+To enable optional lookup, open **Cambia tema** and check **Copertine online (MusicBrainz e Cover Art Archive)**. Uncheck it to disable future searches. The preference persists across launches.
+
+## Privacy and storage
+
+DracoWave retains the original `beatframe` configuration directory for compatibility.
+
+| Location | Contents |
+| --- | --- |
+| `~/.config/beatframe/playlists.json` | Playlist names, file paths, track indices and active playlist ID |
+| `~/.config/beatframe/playlist.json` | Legacy list imported when the new library is absent and retained after migration |
+| `~/.config/beatframe/settings.json` | Theme and online artwork preference |
+| `~/.cache/dracowave/covers/` | Downloaded artwork, also available when online lookup is disabled |
+
+**Online artwork lookup is off by default.** When enabled, missing covers can trigger requests for the current track or visible playlist thumbnails.
+
+1. For eligible tags, DracoWave sends the case-normalized **album artist** (falling back to track artist) and **album title** in an HTTPS search query to MusicBrainz.
+2. For a matching release, it requests the front image from Cover Art Archive using the **MusicBrainz release ID**. Image requests may follow redirects.
+3. The requests identify DracoWave and its version through the User-Agent header. Servers receiving requests can see the connecting IP address. The lookup does not upload media files, local paths, playlist names or a separate track-title field.
+
+Disabling lookup leaves cached images on disk. To clear them, close the player and remove the contents of the cover cache using your file manager. Review exported playlists before sharing them because paths may reveal your account name and directory structure.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The window does not open | Run `.venv/bin/python player.py` from the source folder in a graphical desktop session. Read the first error in the terminal. For Qt platform errors, check the desktop session and Qt plugin dependencies. |
+| Missing Python module | Run `.venv/bin/python -m pip install -r requirements.txt` and then `.venv/bin/python -m pip check`. |
+| libmpv cannot load | Run `mpv --version` and check that the system `mpv` package is installed. The Python binding needs the shared library. |
+| No sound or playback fails | Check the player volume, desktop mixer and output device. Try the same file with `mpv "/full/path/to/file.flac"`, substituting its real path. If it also fails there, check the file, codecs and system audio setup. |
+| Artwork is missing | Check the embedded image, filename and album folder rules. Restart after changing local files. Online lookup needs usable artist and album tags. Only simulated service responses have been tested. |
+| A file moved or disappeared | Reconnect the drive or restore the original path. Otherwise add the file from its new location and remove the stale entry from each affected playlist. |
+
+### Report a bug
+
+Search [GitHub Issues](https://github.com/itsryu10/DracoWave/issues) before opening a report. Include the release tag, distribution, desktop, installation method, Python and mpv versions, steps to reproduce, expected result and actual behavior. Redact personal paths, playlist contents and private metadata from logs and screenshots.
+
+### Run the tests
+
+From the source folder, install FFmpeg for the generated audio fixtures and run the test suite with Qt in offscreen mode.
+
+```bash
+sudo pacman -S --needed ffmpeg
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -v
+```
+
+The [beta release notes](RELEASE-v0.1.0-beta.md) document 21 automated tests and nine manual checks on CachyOS.
+
+## Roadmap
+
+Planned areas of work, with no scheduled release dates, include
+
+- Improve audio output handling and playback error reporting.
+- Reduce resource use when browsing large collections.
+- Improve playlist organization and recovery of missing files.
+- Refine the layout and controls across all nine themes.
+- Explore native Linux packaging and distribution.
+
+## Author & Acknowledgments
+
+DracoWave is created and maintained by **itsryu10**, with the assistance of **OpenAI ChatGPT and Codex**.
+
+ChatGPT contributed to project planning, architecture, technical guidance, feature development, troubleshooting, quality assurance, and release preparation.
+
+Codex assisted with implementation, debugging, automated testing, and software packaging.
+
+The project's vision, creative direction, design decisions, feature selection, and final testing are led by itsryu10.
+
+DracoWave is an independent open-source project and is not officially affiliated with or endorsed by OpenAI.
+
+## License
+
+DracoWave is licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). See [third-party notices](THIRD_PARTY.md) for dependency licenses.

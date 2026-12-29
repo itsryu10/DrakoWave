@@ -161,7 +161,7 @@ def read_track(filename, extensions):
 
 
 def fetch(url):
-    request = Request(url, headers={"User-Agent": "DracoWave/1.0-beta (desktop media player)"})
+    request = Request(url, headers={"User-Agent": "DracoWave/0.1.0-beta (desktop media player)"})
     with urlopen(request, timeout=5) as response:
         data = response.read(LIMIT + 1)
         if len(data) > LIMIT:

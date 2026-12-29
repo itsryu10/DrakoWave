@@ -34,3 +34,35 @@ dist/
 *.mp4
 *.mkv
 *.webm
+*.aac
+*.wma
+*.avi
+*.mov
+*.m4v
+*.wmv
+
+# Dati utente, esportazioni e cache
+playlist*.json
+DracoWave.json
+settings.json
+*.m3u
+*.m3u8
+*.pls
+*.xspf
+.cache/
+.coverage
+htmlcov/
+
+# Materiale locale e artefatti di rilascio
+backups/
+reports/
+*~
+*.orig
+*.swp
+*.pem
+*.key
+/dracowave
+*.AppImage
+*.exe
+*.tar.gz
+*.zip
