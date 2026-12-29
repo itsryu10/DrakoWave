@@ -5,6 +5,8 @@ from pathlib import Path
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtSlot, pyqtProperty, pyqtClassInfo, QSize, QRect, QMetaType
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QCursor, QFont, QShortcut, QKeySequence
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFileDialog, QStackedWidget, QComboBox, QListWidget, QListWidgetItem, QStyledItemDelegate, QStyle
+from PyQt6.QtWidgets import QInputDialog, QMessageBox
+from playlists import Library
 import mpv
 AUDIO_EXTS = {".mp3", ".flac", ".wav", ".ogg", ".m4a", ".opus", ".aac", ".wma"}
 VIDEO_EXTS = {".mp4", ".mkv", ".avi", ".webm", ".mov", ".m4v", ".wmv"}
@@ -167,6 +169,24 @@ class PlaylistPanel(QWidget):
         x = QPushButton("\u2715"); x.setFixedSize(26, 26); x.setToolTip("Chiudi la playlist (Esc)")
         x.setStyleSheet("QPushButton{background:rgba(255,255,255,28);color:rgba(255,255,255,210);border:none;border-radius:13px;}QPushButton:hover{background:rgba(255,255,255,55);}")
         x.clicked.connect(win.toggle_playlist); head.addWidget(x, alignment=Qt.AlignmentFlag.AlignTop); lay.addLayout(head)
+        controls = QHBoxLayout()
+        self.selector = QComboBox()
+        self.selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.selector.activated.connect(self._select)
+        controls.addWidget(self.selector, 1)
+        self.manage = QPushButton("Gestisci")
+        menu = QMenu(self.manage)
+        menu.addAction("Aggiungi brani…", win.add_tracks)
+        menu.addSeparator()
+        menu.addAction("Nuova playlist…", lambda: self._name("Nuova playlist"))
+        menu.addAction("Rinomina…", lambda: self._name("Rinomina"))
+        menu.addAction("Duplica…", lambda: self._name("Duplica"))
+        menu.addAction("Esporta JSON…", self._export)
+        menu.addSeparator()
+        menu.addAction("Elimina…", self._delete)
+        self.manage.setMenu(menu)
+        controls.addWidget(self.manage)
+        lay.addLayout(controls)
         self.list = QListWidget(); self.list.setUniformItemSizes(True); self.list.setMouseTracking(True); self.list.setItemDelegate(TrackDelegate(win, self.list))
         self.list.verticalScrollBar().valueChanged.connect(win.covers.scrolled)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -195,13 +215,69 @@ class PlaylistPanel(QWidget):
         for b, r in ((self.close_btn, 13), (self.save, 19), (self.remove, 19)):
             b.setStyleSheet(f"QPushButton{{background:{rgb(30)};color:{rgb(255)};border:none;border-radius:{r}px;font-size:13px;font-weight:bold;}}QPushButton:hover{{background:{rgb(58)};}}")
         self.list.viewport().update()
+    def _select(self, row):
+        key = self.selector.itemData(row)
+        library = self.win.library
+        if key in library.entries and key != library.active:
+            library.active = key
+            self.win.playlist_changed()
+
+    def _name(self, action):
+        library = self.win.library
+        name = library.current["name"]
+        if action == "Duplica":
+            name = library.suggest(name + " - copia")
+        elif action != "Rinomina":
+            name = library.suggest()
+        while True:
+            name, ok = QInputDialog.getText(self, action, "Nome della playlist", text=name)
+            if not ok:
+                return
+            try:
+                if action == "Rinomina":
+                    library.rename(name)
+                else:
+                    library.create(name, duplicate=action == "Duplica")
+            except ValueError as exc:
+                QMessageBox.warning(self, action, str(exc))
+                continue
+            self.win.playlist_changed(reset=action != "Rinomina")
+            return
+
+    def _delete(self):
+        library = self.win.library
+        buttons = QMessageBox.StandardButton
+        answer = QMessageBox.question(self, "Elimina playlist",
+            f'Eliminare «{library.current["name"]}»? I file resteranno sul disco.',
+            buttons.Yes | buttons.No, buttons.No)
+        if answer == buttons.Yes:
+            library.delete()
+            self.win.playlist_changed()
+
+    def _export(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Esporta playlist", "DracoWave.json", "JSON (*.json)")
+        if path:
+            try:
+                self.win.library.export(Path(path))
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, "Esportazione non riuscita", str(exc))
+
+    def refresh_selector(self):
+        library = self.win.library
+        self.selector.clear()
+        for key, entry in library.entries.items():
+            self.selector.addItem(entry["name"], key)
+        self.selector.setCurrentIndex(self.selector.findData(library.active))
+        self.selector.setToolTip(library.current["name"])
+
     def _remove(self):
         row = self.list.currentRow()
         if row < 0: return
         self.win.remove_i(row)
         if self.list.count(): self.list.setCurrentRow(min(row, self.list.count() - 1))
     def _save(self):
-        self.win.save_playlist(); self.save.setText("Salvata \u2713")
+        if not self.win.save_playlist(): return
+        self.save.setText("Salvata \u2713")
         QTimer.singleShot(1500, lambda: self.save.setText("Salva playlist"))
     def refresh(self):
         items = self.win.playlist
@@ -295,7 +371,7 @@ class MediaPlayer(QMainWindow):
         self.setWindowTitle("DracoWave"); self.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); self.resize(460, 620); self.setMinimumSize(400, 560)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
-        self._drag = None; self._seek = False; self.playlist = []; self.idx = -1; self.shuf = False; self.rep = False
+        self._drag = None; self._seek = False; self.library = Library(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
         self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = load_theme_mode()
         self._loaded = False
         try:
@@ -525,7 +601,20 @@ class MediaPlayer(QMainWindow):
         if e.mimeData().hasUrls(): e.acceptProposedAction()
     def dropEvent(self, e):
         files = [str(Path(u.toLocalFile())) for u in e.mimeData().urls() if Path(u.toLocalFile()).suffix.lower() in ALL_EXTS]
-        if files: self.playlist.extend(files); self.play_i(len(self.playlist) - len(files))
+        self._append_tracks(files)
+
+    def add_tracks(self):
+        patterns = " ".join("*" + ext for ext in sorted(ALL_EXTS))
+        files, _ = QFileDialog.getOpenFileNames(self, "Aggiungi brani", str(Path.home()),
+                                                f"Audio e video ({patterns})")
+        self._append_tracks(files)
+
+    def _append_tracks(self, files):
+        if files:
+            first = len(self.playlist)
+            self.playlist.extend(files)
+            self.play_i(first)
+
     def open_files(self):
         start=str(Path.home()/"Musica") if (Path.home()/"Musica").exists() else str(Path.home())
         d=QFileDialog(self,"DracoWave",start); d.setOption(QFileDialog.Option.DontUseNativeDialog,True); d.setFileMode(QFileDialog.FileMode.Directory); d.setOption(QFileDialog.Option.ShowDirsOnly,False)
@@ -538,7 +627,7 @@ class MediaPlayer(QMainWindow):
                 if f.is_file() and f.suffix.lower() in exts:
                     k=str(f.resolve())
                     if k not in seen: seen.add(k); files.append(k)
-        if files: i=len(self.playlist); self.playlist.extend(files); self.play_i(i)
+        self._append_tracks(files)
 
     def play_i(self, i):
         if self._closing: return
@@ -577,11 +666,8 @@ class MediaPlayer(QMainWindow):
         del self.playlist[i]
         if i < self.idx: self.idx -= 1
         if not self.playlist:
-            self.covers.current = None
-            self.idx = -1; self._invalidate_playback(); self.p.command("stop")
-            self.lt.setText("Nessun file"); self.la.setText("Apri o trascina un file"); self.lb.setText("")
-            self.cov.clear(); self.cov.setText("Trascina qui\naudio o video"); self._style_cover()
-            self.stage.setCurrentIndex(0); self.bplay.setText("\u25b6"); self.sl.setValue(0); self.le.setText("0:00"); self.lr.setText("-0:00")
+            self.idx = -1
+            self._reset_player()
         elif current:
             self.covers.current = None
             self.idx = min(i, len(self.playlist) - 1)
@@ -612,21 +698,49 @@ class MediaPlayer(QMainWindow):
         if opening: pl.refresh(); pl.list.setFocus()
     def _refresh_playlist(self):
         if not self.pl_panel.isHidden(): self.pl_panel.refresh()
+    @property
+    def playlist(self):
+        return self.library.current["items"]
+
+    @property
+    def idx(self):
+        return self.library.current["idx"]
+
+    @idx.setter
+    def idx(self, value):
+        self.library.current["idx"] = value
+
+    def _reset_player(self):
+        self.covers.current = None
+        self._invalidate_playback(); self.p.command("stop")
+        self.lt.setText("Nessun file"); self.la.setText("Apri o trascina un file"); self.lb.setText("")
+        self.cov.clear(); self.cov.setText("Trascina qui\naudio o video"); self._style_cover()
+        self.stage.setCurrentIndex(0); self.bplay.setText("\u25b6"); self.sl.setValue(0); self.le.setText("0:00"); self.lr.setText("-0:00")
+
+    def playlist_changed(self, reset=True):
+        if reset:
+            self._reset_player()
+            self._sync_mpris()
+        self.pl_panel.refresh_selector()
+        self._refresh_playlist()
+        self.save_playlist()
+
     def save_playlist(self):
         try:
-            d=__import__("pathlib").Path.home()/ ".config/beatframe"; d.mkdir(parents=True,exist_ok=True)
-            (d/"playlist.json").write_text(__import__("json").dumps({"items":list(getattr(self,"playlist",[])),"idx":getattr(self,"idx",0)},ensure_ascii=False,indent=2),encoding="utf-8")
-        except Exception: pass
+            self.library.save()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Playlist non salvate", str(exc))
+            return False
+        return True
+
     def load_playlist(self):
         try:
-            f=__import__("pathlib").Path.home()/ ".config/beatframe/playlist.json"
-            if not f.exists(): return
-            data=__import__("json").loads(f.read_text(encoding="utf-8"))
-            items=[x for x in data.get("items",[]) if __import__("pathlib").Path(x).exists()]
-            if items:
-                self.playlist=items; self.idx=max(0,min(int(data.get("idx",0)),len(items)-1))
-                if hasattr(self,"_refresh_playlist"): self._refresh_playlist()
-        except Exception: pass
+            self.library.load()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Errore archivio playlist",
+                                f"Modifiche non salvate. Puoi esportare la playlist in JSON.\n{exc}")
+        self.pl_panel.refresh_selector()
+
     def toggle_rep(self):
         self.rep = not self.rep
         self.p.loop_file = "inf" if self.rep else "no"
