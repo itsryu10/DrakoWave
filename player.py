@@ -1,0 +1,655 @@
+import json
+import sys, random, locale
+from io import BytesIO
+from pathlib import Path
+from PyQt6.QtCore import Qt, QTimer, pyqtSlot, pyqtProperty, pyqtClassInfo, QSize, QRect, QMetaType
+from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QCursor, QFont, QShortcut, QKeySequence
+from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFileDialog, QStackedWidget, QComboBox, QListWidget, QListWidgetItem, QStyledItemDelegate, QStyle
+import mpv
+from PIL import Image
+from mutagen import File as MutagenFile
+AUDIO_EXTS = {".mp3", ".flac", ".wav", ".ogg", ".m4a", ".opus", ".aac", ".wma"}
+VIDEO_EXTS = {".mp4", ".mkv", ".avi", ".webm", ".mov", ".m4v", ".wmv"}
+ALL_EXTS = AUDIO_EXTS | VIDEO_EXTS
+def fmt(sec):
+    if sec is None or sec < 0: return "0:00"
+    t = int(sec); m, s = divmod(t, 60); h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+# nome, stile, sfondo (RGBA), testo (RGB), schermo, colore principale, testo sul colore principale
+THEMES = {
+    "vetro_chiaro": ("Vetro Chiaro", "vetro", (244, 245, 250, 222), (17, 17, 19), None, "#5856d6", "#ffffff"),
+    "vetro_scuro": ("Vetro Scuro", "vetro", (22, 22, 26, 215), (255, 255, 255), None, "#0a5fc2", "#ffffff"),
+    "vetro_tramonto": ("Vetro Tramonto", "vetro", (118, 30, 70, 215), (255, 255, 255), None, "#ffb340", "#2a1400"),
+    "ghiera_ghiaccio": ("Ghiera Ghiaccio", "ghiera", (236, 239, 245, 240), (23, 24, 28), "#ffffff", "#4438ca", "#ffffff"),
+    "ghiera_notte": ("Ghiera Notte", "ghiera", (24, 25, 30, 235), (255, 255, 255), "#0f1420", "#0a5fc2", "#ffffff"),
+    "ghiera_drago": ("Ghiera Drago", "ghiera", (120, 16, 28, 235), (255, 255, 255), "#1a0c0e", "#d3202f", "#ffffff"),
+    "barra_chiaro": ("Barra Chiaro", "barra", (242, 242, 240, 240), (20, 20, 22), None, "#5b2be0", "#ffffff"),
+    "barra_scuro": ("Barra Scuro", "barra", (24, 24, 28, 232), (255, 255, 255), None, "#7a5cff", "#ffffff"),
+    "barra_drago": ("Barra Drago", "barra", (120, 16, 28, 235), (255, 255, 255), None, "#d3202f", "#ffffff"),
+}
+SETTINGS_PATH = Path.home() / ".config/beatframe/settings.json"
+
+def load_theme_mode():
+    try:
+        d = json.loads(SETTINGS_PATH.read_text())
+        m = d.get("theme", "vetro_scuro")
+        return m if m in THEMES else "vetro_scuro"
+    except Exception:
+        return "vetro_scuro"
+
+def save_theme_mode(mode):
+    try:
+        SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        d = {}
+        if SETTINGS_PATH.exists():
+            try: d = json.loads(SETTINGS_PATH.read_text())
+            except Exception: d = {}
+        d["theme"] = mode
+        SETTINGS_PATH.write_text(json.dumps(d, indent=2))
+    except Exception:
+        pass
+
+
+_COVER_CACHE = {}
+
+def _find_local_cover(media_path):
+    mp = Path(media_path)
+    key = (str(mp.parent), mp.stem.lower())
+    if key in _COVER_CACHE:
+        return _COVER_CACHE[key]
+    candidates = [
+        mp.with_suffix(".jpg"), mp.with_suffix(".jpeg"), mp.with_suffix(".png"), mp.with_suffix(".webp"),
+    ]
+    for name in ("cover", "folder", "front", "artwork", "album"):
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):
+            candidates.append(mp.parent / f"{name}{ext}")
+    found = None
+    for c in candidates:
+        if c.is_file():
+            pix = QPixmap(str(c))
+            if not pix.isNull():
+                found = pix
+                break
+    _COVER_CACHE[key] = found
+    return found
+
+def _colors_from_pix(pix):
+    img = pix.scaled(24, 24).toImage()
+    if img.isNull():
+        return QColor(43, 27, 18), QColor(112, 78, 38)
+    c_top = QColor(img.pixel(4, 4))
+    c_bot = QColor(img.pixel(img.width() - 5, img.height() - 5))
+    return c_top.darker(155), c_bot.darker(135)
+
+def meta(path):
+    p = Path(path); title, artist, album, cover = p.stem, "Artista sconosciuto", "", None
+    try:
+        a = MutagenFile(path, easy=False)
+        if a and a.tags:
+            t = a.tags
+            title = str(t["TIT2"]) if "TIT2" in t else (str(t["title"][0]) if "title" in t else (str(t["\xa9nam"][0]) if "\xa9nam" in t else title))
+            artist = str(t["TPE1"]) if "TPE1" in t else (str(t["artist"][0]) if "artist" in t else (str(t["\xa9ART"][0]) if "\xa9ART" in t else artist))
+            album = str(t["TALB"]) if "TALB" in t else (str(t["album"][0]) if "album" in t else (str(t["\xa9alb"][0]) if "\xa9alb" in t else album))
+            if hasattr(a, "pictures") and a.pictures: cover = a.pictures[0].data
+            elif "covr" in t and t["covr"]: cover = bytes(t["covr"][0])
+            else:
+                for k in t.keys():
+                    if k.startswith("APIC"): cover = t[k].data; break
+    except Exception: pass
+    pix = None; c1, c2 = QColor(68, 52, 74), QColor(28, 30, 44)
+    if cover:
+        try:
+            im = Image.open(BytesIO(cover)).convert("RGB"); sm = im.resize((32, 32)); px = list(sm.getdata())
+            top, bot = px[:512], px[512:]
+            c1 = QColor(int(sum(x[0] for x in top)/512*0.55), int(sum(x[1] for x in top)/512*0.55), int(sum(x[2] for x in top)/512*0.55))
+            c2 = QColor(int(sum(x[0] for x in bot)/512*0.35), int(sum(x[1] for x in bot)/512*0.35), int(sum(x[2] for x in bot)/512*0.35))
+            buf = BytesIO(); im.save(buf, format="PNG"); pix = QPixmap(); pix.loadFromData(buf.getvalue())
+        except Exception: pass
+    return title, artist, album, pix, c1, c2
+def round_pix(pix, size, rad):
+    sc = pix.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+    cr = sc.copy((sc.width()-size)//2, (sc.height()-size)//2, size, size)
+    out = QPixmap(size, size); out.fill(Qt.GlobalColor.transparent)
+    p = QPainter(out); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    path = QPainterPath(); path.addRoundedRect(0, 0, size, size, rad, rad); p.setClipPath(path); p.drawPixmap(0, 0, cr); p.end()
+    return out
+from PyQt6.QtDBus import QDBusConnection, QDBusAbstractAdaptor, QDBusMessage, QDBusObjectPath, QDBusArgument
+@pyqtClassInfo("D-Bus Interface", "org.mpris.MediaPlayer2")
+class MprisRootAdaptor(QDBusAbstractAdaptor):
+    def __init__(self, p): super().__init__(p); self.p = p
+    @pyqtSlot()
+    def Raise(self): self.p.show(); self.p.raise_(); self.p.activateWindow()
+    @pyqtSlot()
+    def Quit(self): self.p.close()
+    @pyqtProperty(str)
+    def Identity(self): return "DracoWave"
+    @pyqtProperty(str)
+    def DesktopEntry(self): return "dracowave"
+    @pyqtProperty(bool)
+    def CanQuit(self): return True
+    @pyqtProperty(bool)
+    def CanRaise(self): return True
+    @pyqtProperty(bool)
+    def HasTrackList(self): return False
+    @pyqtProperty("QStringList")
+    def SupportedUriSchemes(self): return ["file"]
+    @pyqtProperty("QStringList")
+    def SupportedMimeTypes(self): return ["audio/mpeg", "audio/flac", "audio/ogg", "video/mp4"]
+
+@pyqtClassInfo("D-Bus Interface", "org.mpris.MediaPlayer2.Player")
+class MprisPlayerAdaptor(QDBusAbstractAdaptor):
+    def __init__(self, p): super().__init__(p); self.p = p
+    @pyqtSlot()
+    def Next(self): self.p.next()
+    @pyqtSlot()
+    def Previous(self): self.p.prev()
+    @pyqtSlot()
+    def PlayPause(self): self.p.toggle()
+    @pyqtSlot()
+    def Pause(self):
+        if self.p.playing: self.p.toggle()
+    @pyqtSlot()
+    def Play(self):
+        if not self.p.playing and self.p.playlist: self.p.toggle()
+    @pyqtSlot()
+    def Stop(self): self.Pause()
+    @pyqtProperty(str)
+    def PlaybackStatus(self): return self.p.mpris_status()
+    @pyqtProperty("QVariantMap")
+    def Metadata(self): return self.p.mpris_metadata()
+    @pyqtProperty(bool)
+    def CanGoNext(self): return True
+    @pyqtProperty(bool)
+    def CanGoPrevious(self): return True
+    @pyqtProperty(bool)
+    def CanPlay(self): return True
+    @pyqtProperty(bool)
+    def CanPause(self): return True
+    @pyqtProperty(bool)
+    def CanSeek(self): return False
+    @pyqtProperty(bool)
+    def CanControl(self): return True
+
+PL_WIDTH = 300
+COVER = 190
+_TAG_CACHE = {}
+
+def track_info(path):
+    if path not in _TAG_CACHE:
+        title, artist, dur = Path(path).stem, "Artista sconosciuto", ""
+        try:
+            a = MutagenFile(path, easy=True)
+            if a is not None:
+                if a.tags:
+                    title = str((a.tags.get("title") or [title])[0])
+                    artist = str((a.tags.get("artist") or [artist])[0])
+                if getattr(a.info, "length", 0): dur = fmt(a.info.length)
+        except Exception: pass
+        if Path(path).suffix.lower() in VIDEO_EXTS and artist == "Artista sconosciuto": artist = "Video"
+        _TAG_CACHE[path] = (title, artist, dur)
+    return _TAG_CACHE[path]
+
+class TrackDelegate(QStyledItemDelegate):
+    def __init__(self, win, parent):
+        super().__init__(parent); self.win = win
+    def sizeHint(self, opt, index): return QSize(0, 56)
+    def paint(self, p, opt, index):
+        row = index.row(); current = row == self.win.idx
+        title, artist, dur = track_info(index.data(Qt.ItemDataRole.UserRole))
+        r = opt.rect.adjusted(0, 3, 0, -3)
+        fg, accent, on = self.win.th[3], self.win.th[5], self.win.th[6]
+        p.save(); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
+        alpha = 58 if current else 36 if opt.state & QStyle.StateFlag.State_MouseOver else 26 if opt.state & QStyle.StateFlag.State_Selected else 0
+        if alpha:
+            p.setBrush(QColor(*fg, alpha)); p.drawRoundedRect(r, 12, 12)
+        badge = QRect(r.left() + 10, r.center().y() - 15, 30, 30)
+        p.setBrush(QColor(accent) if current else QColor(*fg, 28)); p.drawEllipse(badge)
+        f = QFont(opt.font); f.setPixelSize(11); p.setFont(f)
+        p.setPen(QColor(on) if current else QColor(*fg, 180))
+        p.drawText(badge, Qt.AlignmentFlag.AlignCenter, "\u25b6" if current else str(row + 1))
+        right = r.right() - 12
+        p.setPen(QColor(*fg, 160))
+        p.drawText(QRect(right - 48, r.top(), 48, r.height()), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dur)
+        x = badge.right() + 13; w = right - 56 - x
+        for text, size, bold, a, y in ((title, 14, True, 255, 7), (artist, 12, False, 180, 27)):
+            f.setPixelSize(size); f.setBold(bold); p.setFont(f); p.setPen(QColor(*fg, a))
+            p.drawText(QRect(x, r.top() + y, w, 18), Qt.AlignmentFlag.AlignVCenter, p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, w))
+        p.restore()
+
+class PlaylistPanel(QWidget):
+    def __init__(self, win, parent):
+        super().__init__(parent); self.win = win
+        lay = QVBoxLayout(self); lay.setContentsMargins(24, 16, 24, 24); lay.setSpacing(12)
+        head = QHBoxLayout(); names = QVBoxLayout(); names.setSpacing(2)
+        t = QLabel("Playlist"); t.setStyleSheet("color:#fff;font-size:20px;font-weight:bold;")
+        self.count = QLabel(); self.count.setStyleSheet("color:rgba(255,255,255,160);font-size:12px;")
+        names.addWidget(t); names.addWidget(self.count); head.addLayout(names); head.addStretch()
+        x = QPushButton("\u2715"); x.setFixedSize(26, 26); x.setToolTip("Chiudi la playlist (Esc)")
+        x.setStyleSheet("QPushButton{background:rgba(255,255,255,28);color:rgba(255,255,255,210);border:none;border-radius:13px;}QPushButton:hover{background:rgba(255,255,255,55);}")
+        x.clicked.connect(win.toggle_playlist); head.addWidget(x, alignment=Qt.AlignmentFlag.AlignTop); lay.addLayout(head)
+        self.list = QListWidget(); self.list.setMouseTracking(True); self.list.setItemDelegate(TrackDelegate(win, self.list))
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.list.setStyleSheet("QListWidget{background:transparent;border:none;outline:none;}QScrollBar:vertical{background:transparent;width:6px;margin:0;}QScrollBar::handle:vertical{background:rgba(255,255,255,70);border-radius:3px;min-height:30px;}QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}")
+        self.list.itemDoubleClicked.connect(lambda it: win.play_i(self.list.row(it)))
+        lay.addWidget(self.list, stretch=1)
+        self.empty = QLabel("La playlist \u00e8 vuota.\nTrascina qui audio o video."); self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty.setStyleSheet("color:rgba(255,255,255,170);font-size:13px;"); lay.addWidget(self.empty, stretch=1)
+        self.save = QPushButton("Salva playlist"); self.save.setFixedHeight(38)
+        self.save.setStyleSheet("QPushButton{background:rgba(255,255,255,32);color:#fff;border:none;border-radius:19px;font-size:13px;font-weight:bold;}QPushButton:hover{background:rgba(255,255,255,58);}")
+        self.save.clicked.connect(self._save); self.remove = QPushButton("Rimuovi brano"); self.remove.setFixedHeight(38); self.remove.setStyleSheet(self.save.styleSheet())
+        self.remove.setToolTip("Toglie il brano selezionato dalla playlist (Canc). Il file resta sul disco.")
+        self.remove.clicked.connect(self._remove)
+        foot = QHBoxLayout(); foot.setSpacing(10); foot.addWidget(self.remove); foot.addWidget(self.save); lay.addLayout(foot)
+        QShortcut(QKeySequence(Qt.Key.Key_Delete), self.list, context=Qt.ShortcutContext.WidgetShortcut).activated.connect(self._remove)
+        self.title, self.close_btn = t, x
+        for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            QShortcut(QKeySequence(key), self.list, context=Qt.ShortcutContext.WidgetShortcut).activated.connect(lambda: self.list.currentRow() >= 0 and win.play_i(self.list.currentRow()))
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, context=Qt.ShortcutContext.WidgetWithChildrenShortcut).activated.connect(win.toggle_playlist)
+        self.hide()
+    def restyle(self):
+        rgb = self.win._rgba
+        self.title.setStyleSheet(f"color:{rgb(255)};font-size:20px;font-weight:bold;")
+        self.count.setStyleSheet(f"color:{rgb(170)};font-size:12px;"); self.empty.setStyleSheet(f"color:{rgb(180)};font-size:13px;")
+        for b, r in ((self.close_btn, 13), (self.save, 19), (self.remove, 19)):
+            b.setStyleSheet(f"QPushButton{{background:{rgb(30)};color:{rgb(255)};border:none;border-radius:{r}px;font-size:13px;font-weight:bold;}}QPushButton:hover{{background:{rgb(58)};}}")
+        self.list.viewport().update()
+    def _remove(self):
+        row = self.list.currentRow()
+        if row < 0: return
+        self.win.remove_i(row)
+        if self.list.count(): self.list.setCurrentRow(min(row, self.list.count() - 1))
+    def _save(self):
+        self.win.save_playlist(); self.save.setText("Salvata \u2713")
+        QTimer.singleShot(1500, lambda: self.save.setText("Salva playlist"))
+    def refresh(self):
+        items = self.win.playlist
+        if [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())] != items:
+            self.list.clear()
+            for path in items:
+                it = QListWidgetItem(); it.setData(Qt.ItemDataRole.UserRole, path); self.list.addItem(it)
+        n = len(items); self.count.setText("1 brano" if n == 1 else f"{n} brani")
+        self.list.setVisible(bool(n)); self.empty.setVisible(not n); self.remove.setEnabled(bool(n))
+        if 0 <= self.win.idx < n:
+            self.list.setCurrentRow(self.win.idx); self.list.scrollToItem(self.list.item(self.win.idx))
+        self.list.viewport().update()
+    def paintEvent(self, e):
+        p = QPainter(self); p.fillRect(self.width() - 1, 16, 1, self.height() - 32, QColor(*self.win.th[3], 40)); p.end()
+
+class Dial(QWidget):
+    def __init__(self, win):
+        super().__init__(); self.win = win; self.wheel = False; self.fill = QColor(0, 0, 0, 0)
+    def place(self):
+        w, h = self.win, self.width(); c = h // 2
+        if self.wheel:
+            x = c - 110
+            for b, gx, gy, bw, bh in ((w.bmenu, 70, 8, 80, 36), (w.bp, 10, 86, 48, 48), (w.bplay, 68, 68, 84, 84), (w.bn, 162, 86, 48, 48), (w.btheme2, 70, 176, 80, 36)):
+                b.setGeometry(x + gx, gy, bw, bh)
+        else:
+            w.bp.setGeometry(c - 98, 14, 48, 48); w.bplay.setGeometry(c - 34, 4, 68, 68); w.bn.setGeometry(c + 50, 14, 48, 48)
+    def resizeEvent(self, e): self.place()
+    def paintEvent(self, e):
+        if not self.wheel: return
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setBrush(self.fill); p.setPen(QColor(127, 127, 127, 90))
+        p.drawEllipse(self.width() // 2 - 110, 0, 220, 220); p.end()
+    def wheelEvent(self, e):
+        if self.wheel: self.win.vs.setValue(self.win.vs.value() + (5 if e.angleDelta().y() > 0 else -5))
+
+class BarView(QWidget):
+    def __init__(self, win):
+        super().__init__(); self.win = win
+        h = QHBoxLayout(self); h.setContentsMargins(16, 14, 18, 14); h.setSpacing(18)
+        self.cov = QLabel(); self.cov.setFixedSize(150, 150); self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); h.addWidget(self.cov, alignment=Qt.AlignmentFlag.AlignTop)
+        mid = QVBoxLayout(); mid.setSpacing(4); self.lt = QLabel(); self.la = QLabel()
+        for l in (self.lt, self.la): l.setMinimumWidth(1); mid.addWidget(l)
+        self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); mid.addStretch(); mid.addWidget(self.sl)
+        self.times = QLabel(); mid.addWidget(self.times); mid.addStretch(); h.addLayout(mid, stretch=1)
+        right = QVBoxLayout(); right.setSpacing(8)
+        def row(specs, size):
+            r = QHBoxLayout(); r.setSpacing(6); r.addStretch(); out = []
+            for text, tip, fn in specs:
+                b = win._button(text, tip, fn); b.setFixedSize(size, size); r.addWidget(b); out.append(b)
+            right.addLayout(r); return out
+        self.dots = row((("", "Minimizza", win.showMinimized), ("", "Chiudi", win.close)), 13)
+        for b, c in zip(self.dots, ("#febc2e", "#ff5f57")): b.setStyleSheet(f"QPushButton{{background:{c};border:none;border-radius:6px;}}")
+        self.bp, self.bplay, self.bn = row((("\u23ee", "Precedente", win.prev), ("\u25b6", "Play / Pausa", win.toggle), ("\u23ed", "Successivo", win.next)), 46)
+        self.bo, self.bs, self.br, self.bpl, self.btheme = row((("\U0001f4c2", "Apri file o cartella", win.open_files), ("\U0001f500", "Casuale", win.toggle_shuf), ("\U0001f501", "Ripeti brano", win.toggle_rep), ("\u2630", "Playlist", win.toggle_playlist), ("\U0001f3a8", "Cambia tema", win._theme_menu)), 32)
+        self.vs = QSlider(Qt.Orientation.Horizontal); self.vs.setRange(0, 100); self.vs.setFixedWidth(184); right.addWidget(self.vs, alignment=Qt.AlignmentFlag.AlignRight); h.addLayout(right)
+        self.sl.sliderPressed.connect(lambda: setattr(win, "_seek", True)); self.sl.sliderMoved.connect(self._move); self.sl.sliderReleased.connect(win._seek_rel)
+        self.vs.valueChanged.connect(win.vs.setValue)
+    def _move(self, v): self.win.sl.setValue(v); self.win._seek_to_val(v)
+    def restyle(self):
+        w = self.win; rgb = w._rgba; accent, on = w.th[5], w.th[6]
+        self.lt.setStyleSheet(f"color:{rgb(255)};font-size:20px;font-weight:bold;"); self.la.setStyleSheet(f"color:{rgb(190)};font-size:13px;")
+        self.times.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
+        self.sl.setStyleSheet(w.sl.styleSheet()); self.vs.setStyleSheet(w.vs.styleSheet())
+        btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;}QPushButton:hover{background:%s;}"
+        for b, active in ((self.bo, False), (self.bs, w.shuf), (self.br, w.rep), (self.bpl, False), (self.btheme, False)):
+            b.setStyleSheet(btn % (rgb(110 if active else 28), rgb(255), 16, 13, rgb(60)))
+        for b in (self.bp, self.bn): b.setStyleSheet(btn % (rgb(28), rgb(255), 23, 15, rgb(60)))
+        self.bplay.setStyleSheet(btn % (accent, on, 23, 17, accent))
+        self.sync()
+    def sync(self):
+        w = self.win
+        if self.isHidden(): return
+        for mine, src in ((self.lt, w.lt), (self.la, w.la)):
+            mine.setText(mine.fontMetrics().elidedText(src.text(), Qt.TextElideMode.ElideRight, max(120, mine.width()))); mine.setToolTip(src.text())
+        self.times.setText(f"{w.le.text()} / {w.lr.text()}"); self.bplay.setText(w.bplay.text())
+        if not w._seek: self.sl.setValue(w.sl.value())
+        if self.vs.value() != w.vs.value(): self.vs.setValue(w.vs.value())
+        pix = w.cov.pixmap()
+        if pix.isNull():
+            self.cov.setText("\u266a"); self.cov.setStyleSheet(f"background:{w.th[5]};color:{w.th[6]};border-radius:16px;font-size:52px;")
+        else:
+            self.cov.setStyleSheet("background:transparent;"); self.cov.setPixmap(round_pix(pix, 150, 16))
+
+class MediaPlayer(QMainWindow):
+    def __init__(self):
+        self._track_seq = 0
+        self._manual_switch = False
+        super().__init__()
+        self.setWindowTitle("DracoWave"); self.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); self.resize(460, 620); self.setMinimumSize(400, 560)
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
+        self._drag = None; self._seek = False; self.playlist = []; self.idx = -1; self.shuf = False; self.rep = False
+        self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = load_theme_mode(); self._last_cover_colors = (self.bg1, self.bg2)
+        self._loaded = False
+        self._ui(); self._mpv(); self.load_playlist()
+        self.tmr = QTimer(self); self.tmr.setInterval(250); self.tmr.timeout.connect(self._prog); self.tmr.timeout.connect(self.bar.sync); self.tmr.start()
+        self._init_tray()
+        self._mpris_bus=QDBusConnection.sessionBus(); self._mpris_ok=bool(self._mpris_bus.isConnected() and self._mpris_bus.registerService("org.mpris.MediaPlayer2.DracoWave")); (MprisRootAdaptor(self),MprisPlayerAdaptor(self),self._mpris_bus.registerObject("/org/mpris/MediaPlayer2",self)) if self._mpris_ok else None; self._last_mpris_state=None
+    def _button(self, text, tip, fn, parent=None):
+        b = QPushButton(text, parent) if parent else QPushButton(text); b.setToolTip(tip); b.clicked.connect(fn); return b
+    def _ui(self):
+        root = QWidget(self); self.setCentralWidget(root)
+        lay = QVBoxLayout(root); lay.setContentsMargins(34, 18, 34, 22); lay.setSpacing(8)
+        top = QHBoxLayout(); top.setSpacing(8)
+        for color, tip, fn in (("#ff5f57", "Chiudi", self.close), ("#febc2e", "Minimizza", self.showMinimized), ("#28c840", "Massimizza", self._max)):
+            b = self._button("", tip, fn); b.setFixedSize(13, 13); b.setStyleSheet(f"QPushButton{{background:{color};border:none;border-radius:6px;}}"); top.addWidget(b)
+        top.addStretch(); self.brand = QLabel("DracoWave"); top.addWidget(self.brand); top.addStretch(); top.addSpacing(55); lay.addLayout(top); lay.addSpacing(10)
+        self.stage = QStackedWidget(); self.stage.setMinimumHeight(196)
+        cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel("Trascina qui\naudio o video"); self.cov.setFixedSize(COVER, COVER)
+        self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
+        self.vw = QWidget(); self.vw.setAttribute(Qt.WidgetAttribute.WA_DontCreateNativeAncestors); self.vw.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+        self.vw.setStyleSheet("background:black;border-radius:14px;"); self.stage.addWidget(self.vw); lay.addWidget(self.stage, stretch=1)
+        self.lt = QLabel("Nessun file"); self.la = QLabel("Apri o trascina un file"); self.lb = QLabel("")
+        for l in (self.lt, self.la, self.lb): l.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.addWidget(l)
+        self.lt.setWordWrap(True)
+        self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); self.sl.installEventFilter(self); self.sl.setToolTip("Avanzamento")
+        self.sl.sliderPressed.connect(lambda: setattr(self, "_seek", True)); self.sl.sliderMoved.connect(self._seek_to_val); self.sl.sliderReleased.connect(self._seek_rel); lay.addWidget(self.sl)
+        times = QHBoxLayout(); self.le = QLabel("0:00"); self.lr = QLabel("-0:00"); times.addWidget(self.le); times.addStretch(); times.addWidget(self.lr); lay.addLayout(times)
+        self.dial = Dial(self); lay.addSpacing(8); lay.addWidget(self.dial)
+        self.bp = self._button("\u23ee", "Precedente", self.prev, self.dial); self.bplay = self._button("\u25b6", "Play / Pausa", self.toggle, self.dial)
+        self.bn = self._button("\u23ed", "Successivo", self.next, self.dial)
+        self.bmenu = self._button("LISTA", "Playlist", self.toggle_playlist, self.dial); self.btheme2 = self._button("TEMA", "Cambia tema", self._theme_menu, self.dial)
+        vr = QHBoxLayout(); vr.setContentsMargins(24, 2, 24, 2)
+        self.vs = QSlider(Qt.Orientation.Horizontal); self.vs.setRange(0, 100); self.vs.setValue(80); self.vs.setToolTip("Volume: 80%"); self.vs.valueChanged.connect(self._set_vol)
+        self.vol_icons = [QLabel("\U0001f508"), QLabel("\U0001f50a")]
+        vr.addWidget(self.vol_icons[0]); vr.addWidget(self.vs, stretch=1); vr.addWidget(self.vol_icons[1]); lay.addLayout(vr)
+        br = QHBoxLayout()
+        self.bo = self._button("\U0001f4c2", "Apri file o cartella", self.open_files); self.bs = self._button("\U0001f500", "Casuale", self.toggle_shuf)
+        self.br = self._button("\U0001f501", "Ripeti brano", self.toggle_rep); self.btheme = self._button("Tema", "Cambia tema", self._theme_menu)
+        self.bpl = self._button("\u2630", "Playlist", self.toggle_playlist)
+        for b in (self.bo, self.bs, self.br, self.bpl): b.setFixedSize(38, 38)
+        self.btheme.setFixedHeight(34)
+        br.addWidget(self.bo); br.addWidget(self.bs); br.addStretch(); br.addWidget(self.btheme); br.addStretch(); br.addWidget(self.br); br.addWidget(self.bpl); lay.addLayout(br)
+        self.takeCentralWidget(); box = QWidget(self); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
+        self.pl_panel = PlaylistPanel(self, box); self.pl_panel.setFixedWidth(PL_WIDTH); h.addWidget(self.pl_panel); h.addWidget(root, stretch=1)
+        self.root_view = root; self.bar = BarView(self); self.bar.hide(); h.addWidget(self.bar, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
+        self.bar.vs.setValue(self.vs.value()); self.bar.sl.installEventFilter(self); self.vs.valueChanged.connect(self.bar.vs.setValue)
+        self.setCentralWidget(box); self._apply_theme()
+    def _rgba(self, alpha):
+        r, g, b = self.th[3]; return f"rgba({r},{g},{b},{alpha})"
+    def _theme_menu(self):
+        m = QMenu(self)
+        for key, t in THEMES.items():
+            a = m.addAction(t[0]); a.setCheckable(True); a.setChecked(key == self.theme_mode); a.triggered.connect(lambda _=False, k=key: self._on_theme_changed(k))
+        m.exec(QCursor.pos())
+    def _style_cover(self):
+        if not self.cov.pixmap().isNull(): self.cov.setStyleSheet("background:transparent;"); return
+        self.cov.setStyleSheet(f"background:{self.th[5]};color:{self.th[6]};border-radius:18px;font-size:{'56px' if self.cov.text() == chr(9834) else '15px'};")
+    def eventFilter(self, obj, e):
+        if not hasattr(self, "bar"): return super().eventFilter(obj, e)
+        if obj in (self.sl, self.bar.sl) and e.type() == e.Type.MouseButtonPress and e.button() == Qt.MouseButton.LeftButton:
+            self._seek = True
+            w = max(1, obj.width())
+            ratio = min(1.0, max(0.0, e.position().x() / w))
+            val = int(ratio * 1000)
+            obj.setValue(val); self.sl.setValue(val)
+            self._seek_to_val(val)
+            return True
+        if obj in (self.sl, self.bar.sl) and e.type() == e.Type.MouseButtonRelease and e.button() == Qt.MouseButton.LeftButton:
+            self._seek = False
+            return True
+        return super().eventFilter(obj, e)
+
+    def _mpv(self):
+        locale.setlocale(locale.LC_NUMERIC, "C")
+        self.p = mpv.MPV(wid=str(int(self.vw.winId())), vo="gpu", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
+        self.p.volume = 80
+        self._saw_play = False
+        @self.p.event_callback("end-file")
+        def _on_end(ev):
+            reason = (ev or {}).get("reason") if isinstance(ev, dict) else getattr(ev, "reason", None)
+            if reason == "eof" and not self.rep:
+                QTimer.singleShot(0, self._auto_next)
+    def _apply_theme(self):
+        self.th = THEMES[self.theme_mode]; name, skin, bg, fg, screen, accent, on = self.th
+        wheel = skin == "ghiera"; rgb = self._rgba
+        self.brand.setStyleSheet(f"color:{rgb(170)};font-size:13px;font-weight:bold;")
+        self.lt.setStyleSheet(f"color:{rgb(255)};font-size:19px;font-weight:bold;")
+        self.la.setStyleSheet(f"color:{rgb(200)};font-size:13px;")
+        for l in (self.lb, self.le, self.lr): l.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
+        for l in self.vol_icons: l.setStyleSheet(f"color:{rgb(200)};")
+        groove = "QSlider::groove:horizontal{height:6px;background:%s;border-radius:3px;}QSlider::sub-page:horizontal{background:%s;border-radius:3px;}" % (rgb(50), accent if wheel else rgb(235))
+        self.sl.setStyleSheet(groove + "QSlider::handle:horizontal{width:12px;height:12px;margin:-3px 0;border-radius:6px;background:%s;}" % rgb(255))
+        self.vs.setStyleSheet(groove + "QSlider::handle:horizontal{width:0px;}")
+        btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;font-weight:bold;}QPushButton:hover{background:%s;}"
+        for b, on_state in ((self.bo, False), (self.bs, self.shuf), (self.br, self.rep), (self.bpl, False)):
+            b.setStyleSheet(btn % (rgb(110 if on_state else 28), rgb(255), 19, 14, rgb(60)))
+        self.btheme.setStyleSheet(btn % (rgb(28), rgb(255), 17, 12, rgb(60)) + "QPushButton{padding:0 16px;}")
+        flat = btn % ("transparent", rgb(255), 18, 16, rgb(35))
+        for b in (self.bp, self.bn): b.setStyleSheet(flat)
+        for b in (self.bmenu, self.btheme2): b.setStyleSheet(btn % ("transparent", rgb(255), 18, 12, rgb(35)))
+        if wheel: self.bplay.setStyleSheet(btn % (accent, on, 42, 26, accent))
+        else: self.bplay.setStyleSheet(btn % (rgb(255), "#111111" if fg == (255, 255, 255) else "#ffffff", 34, 22, rgb(220)))
+        self.dial.wheel = wheel; self.dial.fill = QColor(0, 0, 0, 80) if fg == (255, 255, 255) else QColor(255, 255, 255, 235)
+        self.dial.setFixedHeight(222 if wheel else 76); self.dial.place(); self.dial.update()
+        for w in (self.bmenu, self.btheme2): w.setVisible(wheel)
+        for w in (self.bpl, self.btheme): w.setVisible(not wheel)
+        self.btheme.setText("Tema: " + name.replace("Vetro ", ""))
+        self.lb.setVisible(not wheel)
+        self._style_cover(); self.pl_panel.restyle()
+        self.root_view.setVisible(skin != "barra"); self.bar.setVisible(skin == "barra"); self.bar.restyle()
+        self._fit(); self.update()
+    def _fit(self):
+        skin, opened = self.th[1], not self.pl_panel.isHidden(); extra = PL_WIDTH if opened else 0
+        if skin == "barra": minw, width, height = 780, 820, (500 if opened else 180)
+        else: minw, width, height = 400, 460, (752 if skin == "ghiera" else 640)
+        self.setMinimumSize(minw + extra, height)
+        if not self.isMaximized(): self.resize(width + extra, height)
+
+    def _on_theme_changed(self, mode):
+        self.theme_mode = mode; save_theme_mode(mode); self._apply_theme()
+
+    def paintEvent(self, e):
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
+        wheel = self.th[1] == "ghiera"; rad = 0 if self.isMaximized() else (40 if wheel else 26)
+        p.setBrush(QColor(*self.th[2])); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
+        if wheel:
+            top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8
+            bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10
+            left = self.stage.mapTo(self, self.stage.rect().topLeft()).x() - 14
+            p.setBrush(QColor(self.th[4])); p.drawRoundedRect(left, top, self.stage.width() + 28, bottom - top, 18, 18)
+        p.end()
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and not self.isMaximized(): self.windowHandle().startSystemMove()
+    def _max(self): self.showNormal() if self.isMaximized() else self.showMaximized()
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls(): e.acceptProposedAction()
+    def dropEvent(self, e):
+        files = [str(Path(u.toLocalFile())) for u in e.mimeData().urls() if Path(u.toLocalFile()).suffix.lower() in ALL_EXTS]
+        if files: self.playlist.extend(files); self.play_i(len(self.playlist) - len(files))
+    def open_files(self):
+        start=str(Path.home()/"Musica") if (Path.home()/"Musica").exists() else str(Path.home())
+        d=QFileDialog(self,"DracoWave",start); d.setOption(QFileDialog.Option.DontUseNativeDialog,True); d.setFileMode(QFileDialog.FileMode.Directory); d.setOption(QFileDialog.Option.ShowDirsOnly,False)
+        if not d.exec(): return
+        exts=ALL_EXTS
+        files,seen=[],set()
+        for r in d.selectedFiles():
+            q=Path(r); items=list(q.rglob("*")) if q.is_dir() else [q]
+            for f in sorted(items,key=lambda x:str(x).lower()):
+                if f.is_file() and f.suffix.lower() in exts:
+                    k=str(f.resolve())
+                    if k not in seen: seen.add(k); files.append(k)
+        if files: i=len(self.playlist); self.playlist.extend(files); self.play_i(i)
+
+    def play_i(self, i):
+        self.idx = i; self._track_seq = getattr(self, "_track_seq", 0) + 1; self._eof_guard = None; self._eof_idx = None; path = self.playlist[i]; vid = Path(path).suffix.lower() in VIDEO_EXTS
+        t, a, al, pix, c1, c2 = meta(path)
+        if pix is None or (hasattr(pix, "isNull") and pix.isNull()):
+            pix = _find_local_cover(path)
+            if pix is not None:
+                c1, c2 = _colors_from_pix(pix)
+        self.lt.setText(t); self.la.setText(a); self.lb.setText(al)
+        self._last_cover_colors = (c1, c2); self._apply_theme()
+        if vid: self.stage.setCurrentIndex(1)
+        else:
+            self.stage.setCurrentIndex(0)
+            if pix is not None and not pix.isNull():
+                self.cov.setText(""); self.cov.setPixmap(round_pix(pix, COVER, 18)); self._style_cover()
+            else:
+                self.cov.clear(); self.cov.setText("♪"); self._style_cover()
+        self.p.play(path); self._loaded = True; self.p.pause = False; self.bplay.setText("⏸"); self._refresh_playlist(); self.save_playlist()
+    def remove_i(self, i):
+        if not 0 <= i < len(self.playlist): return
+        current = i == self.idx
+        del self.playlist[i]
+        if i < self.idx: self.idx -= 1
+        if not self.playlist:
+            self.idx = -1; self._loaded = False; self._saw_play = False; self.p.command("stop")
+            self.lt.setText("Nessun file"); self.la.setText("Apri o trascina un file"); self.lb.setText("")
+            self.cov.clear(); self.cov.setText("Trascina qui\naudio o video"); self._style_cover()
+            self.stage.setCurrentIndex(0); self.bplay.setText("\u25b6"); self.sl.setValue(0); self.le.setText("0:00"); self.lr.setText("-0:00")
+        elif current:
+            self.idx = min(i, len(self.playlist) - 1)
+            if self._loaded:
+                paused = self.p.pause; self.play_i(self.idx)
+                if paused: self.toggle()
+        self._refresh_playlist(); self.save_playlist(); self._sync_mpris()
+    def toggle(self):
+        if not self.playlist: self.open_files(); return
+        if not self._loaded: self.play_i(max(0, self.idx)); return  # playlist salvata, nessun file ancora caricato
+        self.p.pause = not self.p.pause; self.bplay.setText("▶" if self.p.pause else "⏸")
+    def prev(self):
+        if self.playlist: self.play_i((self.idx - 1) % len(self.playlist))
+    def next(self):
+        if not self.playlist: return
+        self.play_i(random.choice([x for x in range(len(self.playlist)) if x != self.idx]) if self.shuf and len(self.playlist) > 1 else (self.idx + 1) % len(self.playlist))
+    def _set_vol(self, v):
+        self.p.volume = v
+        self.vs.setToolTip(f"Volume — {v}%")
+    def toggle_shuf(self):
+        self.shuf = not self.shuf
+        self.bs.setToolTip("Casuale (attivo)" if self.shuf else "Casuale (off)"); self._apply_theme()
+    def toggle_playlist(self):
+        pl = self.pl_panel; opening = pl.isHidden()
+        pl.setVisible(opening); self._fit()
+        if not self.isMaximized(): self.move(self.x() + (-PL_WIDTH if opening else PL_WIDTH), self.y())
+        if opening: pl.refresh(); pl.list.setFocus()
+    def _refresh_playlist(self):
+        if not self.pl_panel.isHidden(): self.pl_panel.refresh()
+    def save_playlist(self):
+        try:
+            d=__import__("pathlib").Path.home()/ ".config/beatframe"; d.mkdir(parents=True,exist_ok=True)
+            (d/"playlist.json").write_text(__import__("json").dumps({"items":list(getattr(self,"playlist",[])),"idx":getattr(self,"idx",0)},ensure_ascii=False,indent=2),encoding="utf-8")
+        except Exception: pass
+    def load_playlist(self):
+        try:
+            f=__import__("pathlib").Path.home()/ ".config/beatframe/playlist.json"
+            if not f.exists(): return
+            data=__import__("json").loads(f.read_text(encoding="utf-8"))
+            items=[x for x in data.get("items",[]) if __import__("pathlib").Path(x).exists()]
+            if items:
+                self.playlist=items; self.idx=max(0,min(int(data.get("idx",0)),len(items)-1))
+                if hasattr(self,"_refresh_playlist"): self._refresh_playlist()
+        except Exception: pass
+    def toggle_rep(self):
+        self.rep = not self.rep
+        self.p.loop_file = "inf" if self.rep else "no"
+        self.br.setToolTip("Ripeti brano (attivo)" if self.rep else "Ripeti brano (off)"); self._apply_theme()
+    def _seek_to_val(self, val):
+        dur = self.p.duration
+        if dur:
+            target = (val / 1000.0) * dur
+            try:
+                self.p.seek(target, reference="absolute")
+            except Exception:
+                self.p.time_pos = target
+            self.le.setText(fmt(target))
+            self.lr.setText("-" + fmt(max(0, dur - target)))
+
+    def _seek_rel(self):
+        self._seek = False
+        self._seek_to_val(self.sl.value())
+    def _auto_next(self):
+        seq = getattr(self, "_track_seq", 0)
+        if self.playlist and not self.rep and getattr(self, "_eof_guard", None) != (self.idx, seq):
+            self._eof_guard = (self.idx, seq)
+            self._saw_play = False
+            self.next()
+    @property
+    def playing(self): return self._loaded and not self.p.pause
+    def mpris_status(self):
+        return "Playing" if self.playing else "Paused" if self._loaded else "Stopped"
+    def mpris_metadata(self):
+        if not self._loaded: return {}
+        return {"mpris:trackid": QDBusObjectPath(f"/org/beatframe/track/{max(0, self.idx)}"), "xesam:title": self.lt.text(), "xesam:artist": QDBusArgument([self.la.text()], QMetaType.Type.QStringList.value)}
+    def _sync_mpris(self):
+        if not getattr(self, "_mpris_ok", False): return
+        state = (self.mpris_status(), self.lt.text(), self.idx)
+        if state == self._last_mpris_state: return
+        self._last_mpris_state = state
+        m = QDBusMessage.createSignal("/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged")
+        m.setArguments(["org.mpris.MediaPlayer2.Player", {"PlaybackStatus": state[0], "Metadata": self.mpris_metadata()}, QDBusArgument([], QMetaType.Type.QStringList.value)])
+        self._mpris_bus.send(m)
+
+    def _prog(self):
+        if self._seek: return
+        try: pos, dur = self.p.time_pos, self.p.duration
+        except Exception: pos, dur = None, None
+        if pos is not None and dur and dur > 0: self._saw_play = True
+        try: eof_prop = bool(self.p.eof_reached)
+        except Exception: eof_prop = False
+        try: idle_prop = bool(self.p.core_idle)
+        except Exception: idle_prop = False
+        near_end = bool(pos is not None and dur and dur > 0 and (dur - pos) <= 0.45 and idle_prop)
+        dropped_at_end = bool(self._saw_play and pos is None and idle_prop and self.playlist)
+        if (eof_prop or near_end or dropped_at_end) and not self.rep:
+            self._auto_next(); return
+        if pos is not None and dur:
+            self.sl.setValue(int((pos / dur) * 1000)); self.le.setText(fmt(pos)); self.lr.setText("-" + fmt(dur - pos))
+        if hasattr(self, "tray") and self.tray: t=self.lt.text().strip(); self.tray.setToolTip(f"DracoWave — {t}" if t else "DracoWave")
+
+        self._sync_mpris()
+
+    def _init_tray(self):
+        if not QSystemTrayIcon.isSystemTrayAvailable(): self.tray=None; return
+        ic=QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))
+        self.tray = QSystemTrayIcon(ic, self); self.tray.setToolTip("DracoWave")
+        m = QMenu(self); m.addAction("Play / Pausa", self.toggle); m.addAction("Precedente", self.prev); m.addAction("Successivo", self.next)
+        m.addSeparator(); m.addAction("Mostra / Nascondi", self._show_hide); m.addSeparator(); m.addAction("Esci", self._quit)
+        self.tray.setContextMenu(m)
+        self.tray.activated.connect(lambda r: self._show_hide() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
+        self.tray.show()
+    def _show_hide(self):
+        if self.isVisible() and not self.isMinimized(): self.hide()
+        else: self.showNormal(); self.raise_(); self.activateWindow()
+    def _quit(self):
+        self.close(); QApplication.quit()
+    def closeEvent(self, e):
+        if getattr(self, "tray", None): self.tray.hide()
+        self.p.terminate(); super().closeEvent(e)
+if __name__ == "__main__":
+    app = QApplication(sys.argv); app.setDesktopFileName("dracowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())

@@ -1,0 +1,36 @@
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Compilazioni
+build/
+dist/
+*.egg-info/
+
+# Documentazione privata e backup
+.dev-private/
+*.bak
+*.bak.*
+*.log
+
+# Configurazioni locali e segreti
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+
+# File multimediali personali
+*.mp3
+*.flac
+*.wav
+*.m4a
+*.ogg
+*.opus
+*.mp4
+*.mkv
+*.webm
