@@ -275,15 +275,13 @@ Planned areas of work, with no scheduled release dates, include
 
 ## Author & Acknowledgments
 
-DracoWave is created and maintained by **itsryu10**, with the assistance of **OpenAI ChatGPT and Codex**.
+DracoWave is an independent open-source media player created, designed, developed, and maintained by **itsryu10**.
 
-ChatGPT contributed to project planning, architecture, technical guidance, feature development, troubleshooting, quality assurance, and release preparation.
+The project reflects the author's vision, creative direction, technical decisions, and commitment to delivering a modern and customizable multimedia experience on Linux.
 
-Codex assisted with implementation, debugging, automated testing, and software packaging.
+OpenAI ChatGPT and Codex were used as AI-assisted development tools to support the implementation, optimization, debugging, testing, and documentation of the project.
 
-The project's vision, creative direction, design decisions, feature selection, and final testing are led by itsryu10.
-
-DracoWave is an independent open-source project and is not officially affiliated with or endorsed by OpenAI.
+DracoWave is an independent project and is not officially affiliated with or endorsed by OpenAI.
 
 ## License
 
