@@ -239,6 +239,9 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._ui(); self._mpv(); self.load_playlist()
         self.tmr = QTimer(self); self.tmr.setInterval(250); self.tmr.timeout.connect(self._prog); self.tmr.timeout.connect(self.bar.sync); self.tmr.start()
         self._init_tray()
+        self.updater = None
+        if preferences.get("startup_check") is True:
+            QTimer.singleShot(0, lambda: self.check_updates(True))
         self._mpris_bus=QDBusConnection.sessionBus(); self._mpris_ok=bool(self._mpris_bus.isConnected() and self._mpris_bus.registerService("org.mpris.MediaPlayer2.DracoWave")); (MprisRootAdaptor(self),MprisPlayerAdaptor(self),self._mpris_bus.registerObject("/org/mpris/MediaPlayer2",self)) if self._mpris_ok else None; self._last_mpris_state=None
         self.covers.custom = self.library.collections.artwork
         if self.library.resume:
@@ -294,7 +297,21 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         action = m.addAction("Copertine online (MusicBrainz e Cover Art Archive)")
         action.setCheckable(True); action.setChecked(self.covers.online)
         action.toggled.connect(self._online_covers)
+        m.addSeparator()
+        m.addAction("Controlla aggiornamenti", lambda: self.check_updates(False))
+        prefs = settings.read(SETTINGS_PATH)
+        for label, key in (("Controlla all’avvio", "startup_check"), ("Includi beta", "beta_channel")):
+            option = m.addAction(label)
+            option.setCheckable(True)
+            option.setChecked(prefs.get(key) is True)
+            option.toggled.connect(lambda enabled, k=key: save_setting(k, enabled))
         m.exec(QCursor.pos())
+
+    def check_updates(self, silent):
+        from updates import UpdateDialog
+        if self.updater is None:
+            self.updater = UpdateDialog(self)
+        self.updater.check(settings.read(SETTINGS_PATH).get("beta_channel") is True, silent)
 
     def _online_covers(self, enabled):
         save_setting("online_covers", enabled)
