@@ -22,12 +22,16 @@ DracoWave brings playback, artwork and named playlists together in a PyQt6 inter
 
 [Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
 
+## Development build v0.2.0-beta
+
+See [Arch and CachyOS testing](packaging/README.md). This branch is under development. The theme menu includes manual update checks, optional startup checks and a beta channel. Checks contact GitHub and are off by default.
+
 ## Features
 
 - **Music and video** — Play local files with libmpv, seek through a track, adjust volume, shuffle playback or repeat the current item.
 - **Playlists** — Create, name, duplicate and export multiple lists. DracoWave automatically saves changes, the active list and each list’s selected track.
 - **Artwork** — See embedded images, nearby cover files and playlist thumbnails. Online lookup is optional and off by default.
-- **Appearance** — Choose among nine themes across the Vetro, Ghiera and Barra layouts.
+- **Appearance** — Choose among fourteen themes across the Vetro, Ghiera and Barra layouts.
 - **Desktop controls** — Use MPRIS playback controls and the system tray on compatible desktops.
 
 ### Media formats

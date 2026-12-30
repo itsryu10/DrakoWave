@@ -45,3 +45,15 @@ on the same release page at no extra charge, with checksums, explicit
 download links and tested rebuild/relink instructions. Keep them available
 while serving the binary. No such dependency source set is available here.
 The inventory and project source alone do not fulfill that plan.
+
+## v0.2.0-beta Arch development package
+
+The recipe installs project Python sources, launcher, desktop file, logo and notices.
+It excludes PyInstaller, wheels, interpreters, Qt plugins and shared libraries.
+The local pacman inventory reports PSF-2.0 for Python, GPL for python-pyqt6,
+GPL-2.0-or-later for python-mutagen, GPL-2.0-or-later or LGPL-2.1-or-later
+for python-mpv, MIT-CMU for python-pillow, Apache-2.0 for OpenSSL and
+GPL/LGPL options for Qt and mpv. These are package-level declarations.
+The earlier bundled build remains blocked. Before publishing this new package,
+confirm the precise PyQt and Qt module terms, artwork provenance, corresponding
+source and rebuild materials. Keep the GPL-3.0-only project license and credits.

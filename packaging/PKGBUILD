@@ -1,0 +1,27 @@
+# Internal build. Run packaging/build-arch.sh from the repository root.
+pkgname=dracowave
+pkgver=0.2.0beta
+pkgrel=1
+pkgdesc='DracoWave local media player (development build)'
+arch=(any)
+url=https://github.com/itsryu10/DracoWave
+license=('GPL-3.0-only')
+depends=(python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base openssl)
+optdepends=('qt6-wayland: Wayland session support')
+source=(dracowave.tar.gz)
+sha256sums=('SOURCE_HASH')
+
+check() {
+    cd "$srcdir/dracowave"
+    HOME="$srcdir" QT_QPA_PLATFORM=offscreen DBUS_SESSION_BUS_ADDRESS=disabled: python -m unittest discover
+}
+
+package() {
+    cd "$srcdir/dracowave"
+    install -Dm644 -t "$pkgdir/usr/share/dracowave" *.py icon.png
+    rm "$pkgdir"/usr/share/dracowave/test_*.py
+    install -Dm644 icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/dracowave.png"
+    install -Dm644 dracowave.desktop "$pkgdir/usr/share/applications/dracowave.desktop"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/dracowave" LICENSE THIRD_PARTY.md
+    install -Dm755 packaging/dracowave.sh "$pkgdir/usr/bin/dracowave"
+}

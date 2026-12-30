@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0-beta (in development)
+
+- SQLite sessions, independent queue, resume, multi-selection, favorites, opt-in history and artwork overrides.
+- Separate playback and desktop integration modules, atomic preferences and faster large queue edits.
+- Five additional palettes, optional release checks and a prototype signed user update path.
+- Internal Arch package using system libraries.
+
 ## v0.1.0-beta (unreleased)
 
 First public beta candidate.
