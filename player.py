@@ -312,9 +312,16 @@ class Dial(QWidget):
     def wheelEvent(self, e):
         if self.wheel: self.win.vs.setValue(self.win.vs.value() + (5 if e.angleDelta().y() > 0 else -5))
 
+def _set_text(widget, text):
+    if widget.text() != text:
+        widget.setText(text)
+
+
 class BarView(QWidget):
     def __init__(self, win):
         super().__init__(); self.win = win
+        self._cover_key = None
+        self._label_keys = {}
         h = QHBoxLayout(self); h.setContentsMargins(16, 14, 18, 14); h.setSpacing(18)
         self.cov = QLabel(); self.cov.setFixedSize(150, 150); self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); h.addWidget(self.cov, alignment=Qt.AlignmentFlag.AlignTop)
         mid = QVBoxLayout(); mid.setSpacing(4); self.lt = QLabel(); self.la = QLabel()
@@ -341,8 +348,8 @@ class BarView(QWidget):
         self.times.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
         self.sl.setStyleSheet(w.sl.styleSheet()); self.vs.setStyleSheet(w.vs.styleSheet())
         btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;}QPushButton:hover{background:%s;}"
-        for b, active in ((self.bo, False), (self.bs, w.shuf), (self.br, w.rep), (self.bpl, False), (self.btheme, False)):
-            b.setStyleSheet(btn % (rgb(110 if active else 28), rgb(255), 16, 13, rgb(60)))
+        for b in (self.bo, self.bpl, self.btheme):
+            b.setStyleSheet(btn % (rgb(28), rgb(255), 16, 13, rgb(60)))
         for b in (self.bp, self.bn): b.setStyleSheet(btn % (rgb(28), rgb(255), 23, 15, rgb(60)))
         self.bplay.setStyleSheet(btn % (accent, on, 23, 17, accent))
         self.sync()
@@ -350,15 +357,36 @@ class BarView(QWidget):
         w = self.win
         if self.isHidden(): return
         for mine, src in ((self.lt, w.lt), (self.la, w.la)):
-            mine.setText(mine.fontMetrics().elidedText(src.text(), Qt.TextElideMode.ElideRight, max(120, mine.width()))); mine.setToolTip(src.text())
-        self.times.setText(f"{w.le.text()} / {w.lr.text()}"); self.bplay.setText(w.bplay.text())
-        if not w._seek: self.sl.setValue(w.sl.value())
-        if self.vs.value() != w.vs.value(): self.vs.setValue(w.vs.value())
-        pix = w.cov.pixmap()
+            text = src.text()
+            width = max(120, mine.width())
+            key = (text, width, mine.font(), mine.logicalDpiX())
+            if self._label_keys.get(mine) != key:
+                _set_text(mine, mine.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, width))
+                if mine.toolTip() != text:
+                    mine.setToolTip(text)
+                self._label_keys[mine] = key
+        _set_text(self.times, f"{w.le.text()} / {w.lr.text()}")
+        _set_text(self.bplay, w.bplay.text())
+        if not w._seek and self.sl.value() != w.sl.value():
+            self.sl.setValue(w.sl.value())
+        self._sync_cover()
+
+    def _sync_cover(self):
+        pix = self.win.cov.pixmap()
+        # The placeholder uses theme colors. Artwork depends only on the source pixmap.
+        key = self.win.th[5:7] if pix.isNull() else pix.cacheKey()
+        if key == self._cover_key:
+            return
         if pix.isNull():
-            self.cov.setText("\u266a"); self.cov.setStyleSheet(f"background:{w.th[5]};color:{w.th[6]};border-radius:16px;font-size:52px;")
+            accent, on = key
+            self.cov.setText("♪")
+            self.cov.setStyleSheet(f"background:{accent};color:{on};border-radius:16px;font-size:52px;")
         else:
-            self.cov.setStyleSheet("background:transparent;"); self.cov.setPixmap(round_pix(pix, 150, 16))
+            if self.cov.styleSheet() != "background:transparent;":
+                self.cov.setStyleSheet("background:transparent;")
+            self.cov.setPixmap(round_pix(pix, 150, 16))
+        self._cover_key = key
+
 
 class MediaPlayer(QMainWindow):
     _playback_event = pyqtSignal(object)
@@ -545,6 +573,13 @@ class MediaPlayer(QMainWindow):
             self.bplay.setText("▶")
             self._sync_mpris()
 
+    def _style_toggle(self, button, bar_button, active):
+        rgb = self._rgba
+        colors = (rgb(110 if active else 28), rgb(255))
+        style = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;%s}QPushButton:hover{background:%s;}"
+        button.setStyleSheet(style % (*colors, 19, 14, "font-weight:bold;", rgb(60)))
+        bar_button.setStyleSheet(style % (*colors, 16, 13, "", rgb(60)))
+
     def _apply_theme(self):
         self.th = THEMES[self.theme_mode]; name, skin, bg, fg, screen, accent, on = self.th
         wheel = skin == "ghiera"; rgb = self._rgba
@@ -557,8 +592,10 @@ class MediaPlayer(QMainWindow):
         self.sl.setStyleSheet(groove + "QSlider::handle:horizontal{width:12px;height:12px;margin:-3px 0;border-radius:6px;background:%s;}" % rgb(255))
         self.vs.setStyleSheet(groove + "QSlider::handle:horizontal{width:0px;}")
         btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;font-weight:bold;}QPushButton:hover{background:%s;}"
-        for b, on_state in ((self.bo, False), (self.bs, self.shuf), (self.br, self.rep), (self.bpl, False)):
-            b.setStyleSheet(btn % (rgb(110 if on_state else 28), rgb(255), 19, 14, rgb(60)))
+        self._style_toggle(self.bs, self.bar.bs, self.shuf)
+        self._style_toggle(self.br, self.bar.br, self.rep)
+        for b in (self.bo, self.bpl):
+            b.setStyleSheet(btn % (rgb(28), rgb(255), 19, 14, rgb(60)))
         self.btheme.setStyleSheet(btn % (rgb(28), rgb(255), 17, 12, rgb(60)) + "QPushButton{padding:0 16px;}")
         flat = btn % ("transparent", rgb(255), 18, 16, rgb(35))
         for b in (self.bp, self.bn): b.setStyleSheet(flat)
@@ -689,7 +726,8 @@ class MediaPlayer(QMainWindow):
         self.vs.setToolTip(f"Volume — {v}%")
     def toggle_shuf(self):
         self.shuf = not self.shuf
-        self.bs.setToolTip("Casuale (attivo)" if self.shuf else "Casuale (off)"); self._apply_theme()
+        self.bs.setToolTip("Casuale (attivo)" if self.shuf else "Casuale (off)")
+        self._style_toggle(self.bs, self.bar.bs, self.shuf)
     def toggle_playlist(self):
         pl = self.pl_panel; opening = pl.isHidden()
         pl.setVisible(opening); self._fit()
@@ -744,7 +782,8 @@ class MediaPlayer(QMainWindow):
     def toggle_rep(self):
         self.rep = not self.rep
         self.p.loop_file = "inf" if self.rep else "no"
-        self.br.setToolTip("Ripeti brano (attivo)" if self.rep else "Ripeti brano (off)"); self._apply_theme()
+        self.br.setToolTip("Ripeti brano (attivo)" if self.rep else "Ripeti brano (off)")
+        self._style_toggle(self.br, self.bar.br, self.rep)
     def _seek_to_val(self, val):
         dur = self.p.duration
         if dur:
@@ -783,8 +822,16 @@ class MediaPlayer(QMainWindow):
         try: pos, dur = (self.p.time_pos, self.p.duration) if self._loaded else (None, None)
         except Exception: pos, dur = None, None
         if pos is not None and dur:
-            self.sl.setValue(int((pos / dur) * 1000)); self.le.setText(fmt(pos)); self.lr.setText("-" + fmt(dur - pos))
-        if hasattr(self, "tray") and self.tray: t=self.lt.text().strip(); self.tray.setToolTip(f"DracoWave — {t}" if t else "DracoWave")
+            progress = int((pos / dur) * 1000)
+            if self.sl.value() != progress:
+                self.sl.setValue(progress)
+            _set_text(self.le, fmt(pos))
+            _set_text(self.lr, "-" + fmt(dur - pos))
+        if getattr(self, "tray", None):
+            title = self.lt.text().strip()
+            tip = f"DracoWave — {title}" if title else "DracoWave"
+            if self.tray.toolTip() != tip:
+                self.tray.setToolTip(tip)
 
         self._sync_mpris()
 
