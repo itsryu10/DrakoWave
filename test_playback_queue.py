@@ -58,10 +58,13 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(w.queue.index, 1)
         self.assertNotEqual(track, w.mpris_metadata()["mpris:trackid"].path())
         self.event(self.end.EOF)
-        self.assertEqual(w.stage.currentIndex(), 1)
+        w.p.track_list = [{"type": "video"}]
+        self.event()
+        self.assertTrue(w.video.isVisible())
+        w.p.track_list = [{"type": "video", "albumart": True}]
         self.event(self.end.EOF)
         self.assertEqual(w.queue.index, 0)
-        self.assertEqual(w.stage.currentIndex(), 0)
+        self.assertFalse(w.video.isVisible())
         w.prev()
         self.assertEqual(w.queue.index, 2)
 

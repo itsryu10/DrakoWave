@@ -11,11 +11,14 @@ from PyQt6.QtGui import QDrag
 from PyQt6.QtWidgets import QListView
 
 from covers import read_track
+from media_kind import video_stream
 
 PATH = Qt.ItemDataRole.UserRole
 IDENTITY = PATH.value + 1
 SEARCH = IDENTITY + 1
 MIME = "application/x-dracowave-rows"
+# These audio formats do not carry a playable video stream.
+AUDIO_ONLY = frozenset({".mp3", ".aac", ".flac", ".wav", ".opus"})
 
 
 def normalize(value):
@@ -32,6 +35,7 @@ def moved(rows, ids, before):
 
 
 class Tracks(QAbstractListModel):
+    classified = pyqtSignal(object, object)
     indexed = pyqtSignal(object, object)
 
     def __init__(self, parent):
@@ -41,6 +45,9 @@ class Tracks(QAbstractListModel):
         self.locations = {}
         self.indexing = False
         self.cancel = Event()
+        self.video = {}
+        self.probing = False
+        self.classified.connect(self.receive_types)
         self.indexed.connect(self._receive)
 
     def flags(self, index):
@@ -69,6 +76,8 @@ class Tracks(QAbstractListModel):
         self.cancel.set()
         self.indexing = False
         self.cancel = Event()
+        self.probing = False
+        self.video = {}
         old = self.keys
         self.beginResetModel()
         self.rows = rows
@@ -87,6 +96,38 @@ class Tracks(QAbstractListModel):
         for pos in self.locations[path]:
             idx = self.index(pos)
             self.dataChanged.emit(idx, idx, [SEARCH, PATH.value])
+
+    def classify(self):
+        if self.probing or not self.locations:
+            return
+        self.probing = True
+        token = self.cancel
+        paths = [path for path in self.locations if Path(path).suffix.lower() not in AUDIO_ONLY]
+        if not paths:
+            return
+
+        def run():
+            batch = {}
+            for path in paths:
+                if token.is_set():
+                    return
+                batch[path] = video_stream(path)
+                if len(batch) == 12 or path == paths[-1]:
+                    try:
+                        self.classified.emit(token, batch)
+                    except RuntimeError:
+                        return
+                    batch = {}
+
+        QThreadPool.globalInstance().start(run)
+
+    def receive_types(self, token, batch):
+        if token is self.cancel and not token.is_set():
+            self.video.update(batch)
+            for path in batch:
+                for pos in self.locations[path]:
+                    idx = self.index(pos)
+                    self.dataChanged.emit(idx, idx, [SEARCH])
 
     def index_local(self, known):
         self.indexing = True
@@ -144,8 +185,19 @@ class Filter(QSortFilterProxyModel):
         self.invalidateFilter()
 
     def filterAcceptsRow(self, row, parent):
-        if self.extensions and Path(self.sourceModel().rows[row][1]).suffix.lower() not in self.extensions:
-            return False
+        if self.extensions:
+            model = self.sourceModel()
+            model.classify()
+            path = model.rows[row][1]
+            suffix = Path(path).suffix.lower()
+            if suffix not in AUDIO_ONLY and path not in model.video:
+                return False
+            kind = model.video.get(path)
+            if kind is None:
+                if suffix not in self.extensions:
+                    return False
+            elif kind != (".mp4" in self.extensions):
+                return False
         if not self.words:
             return True
         source = self.sourceModel()

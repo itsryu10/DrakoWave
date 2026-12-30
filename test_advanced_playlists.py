@@ -38,7 +38,8 @@ class AdvancedTests(unittest.TestCase):
             Path(path).write_bytes(b"untouched")
         w._append_tracks(self.paths)
         w._handle_playback((1, None, None, None))
-        w.toggle_playlist()
+        if not w.expanded:
+            w.toggle_playlist()
         self.panel = w.pl_panel
         w.show()
         self.app.processEvents()
@@ -163,7 +164,7 @@ class AdvancedTests(unittest.TestCase):
             p.choose_art("playlist", [w.library.active])
         self.assertEqual(len(self.restored().collections.artwork), 3)
         self.assertGreater(w.cov.pixmap().toImage().pixelColor(80, 80).red(), 240)
-        w._on_theme_changed("barra_scuro")
+        w._on_theme_changed("barra")
         self.assertFalse(w.bar.cov.pixmap().isNull())
         p.set_art("track", self.paths[:2], None)
         self.assertTrue(w.cov.pixmap().isNull())

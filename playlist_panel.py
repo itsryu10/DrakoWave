@@ -328,15 +328,11 @@ class PlaylistPanel(QWidget):
         pairs = self.selected()
         if pairs:
             menu.addAction(f"Riproduci selezione ({len(pairs)})", self.play_selected)
-            menu.addAction("Aggiungi alla coda", lambda: self.enqueue(pairs))
             menu.addAction("Riproduci dopo", lambda: self.enqueue(pairs, True))
             copy = menu.addMenu("Copia in playlist")
             for key, entry in self.lib.entries.items():
                 copy.addAction(entry["name"], lambda checked=False, k=key: self.copy_to(("playlist", k), pairs))
             paths = [path for _, path in pairs]
-            favorite = not set(paths).issubset(self.lib.collections.favorites)
-            menu.addAction("Aggiungi ai preferiti" if favorite else "Togli dai preferiti",
-                           lambda: self.favorite(paths, favorite))
             menu.addAction("Copertina brani…", lambda: self.choose_art("track", paths))
             menu.addAction("Ripristina copertina brani", lambda: self.set_art("track", paths, None))
             if self.view in ("playlist", "queue") and not self.search.text():
@@ -348,7 +344,6 @@ class PlaylistPanel(QWidget):
             menu.addAction("Annulla rimozione", self.undo_remove)
         if self.proxy.words and self.proxy.rowCount():
             menu.addAction("Riproduci risultati", self.play_results)
-        menu.addAction("Vai al brano corrente", self.locate)
         if self.view == "queue" and self.win.has_session:
             menu.addAction("Ferma riproduzione", self.win.stop_playback)
         if self.view == "queue" and self.tracks.rows:
@@ -562,14 +557,6 @@ class PlaylistPanel(QWidget):
     def eventFilter(self, target, event):
         kind = event.type()
         if target is self.list.viewport():
-            if (kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton
-                    and self.win.navigation.enabled and target.width() >= 350
-                    and event.position().x() >= target.width() - 28):
-                index = self.list.indexAt(event.position().toPoint())
-                if index.isValid():
-                    path = index.data(PATH)
-                    self.favorite([path], path not in self.favorites)
-                    return True
             if kind == QEvent.Type.Resize:
                 self.empty.setGeometry(self.list.viewport().rect())
             return False

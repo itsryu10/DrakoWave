@@ -106,6 +106,7 @@ class UpdateDialog(QDialog):
         self.notes = QTextBrowser()
         self.progress = QProgressBar()
         self.install = QPushButton("Scarica e installa al prossimo avvio")
+        self.install.hide()
         self.install.clicked.connect(self.download)
         for widget in (self.status, self.notes, self.progress, self.install):
             layout.addWidget(widget)
@@ -152,6 +153,7 @@ class UpdateDialog(QDialog):
         reply.finished.connect(finish)
 
     def result(self, release, silent):
+        self.install.hide()
         if not release:
             self.status.setText("Nessuna versione nel canale selezionato")
             return
@@ -170,6 +172,8 @@ class UpdateDialog(QDialog):
         self.install.show()
 
     def download(self):
+        if self.install.isHidden() or self.busy:
+            return
         if QMessageBox.question(self, "Conferma", f"Installare {self.tag} al prossimo avvio?") != QMessageBox.StandardButton.Yes:
             return
         self.install.hide()

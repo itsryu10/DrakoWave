@@ -19,6 +19,13 @@ class PlaybackMixin:
         locale.setlocale(locale.LC_NUMERIC, "C")
         self.p = mpv.MPV(wid=str(int(self.vw.winId())), vo="gpu", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
         self.p.volume = 80
+        from preferences import apply_engine
+        for key in ("audio_device", "normalize", "bass", "mid", "high", "replaygain", "hwdec", "video_aspect_override", "sub_visibility", "alang", "slang"):
+            if key in self.prefs:
+                try:
+                    apply_engine(self.p, self.prefs, key)
+                except Exception as exc:
+                    print(f"MPV: {key}: {exc}", file=sys.stderr)
         self._playback_event.connect(self._handle_playback, Qt.ConnectionType.QueuedConnection)
 
         # Only the MPV event thread touches this ID. FILE_LOADED has no payload.
@@ -100,6 +107,7 @@ class PlaybackMixin:
         self.bplay.setText("⏸" if self._resume_play else "▶")
 
     def _invalidate_playback(self):
+        self.video.hide()
         self._resume_target = None
         self._restored_idle = False
         self._seek_target = None
@@ -134,6 +142,9 @@ class PlaybackMixin:
         if reason is None:  # FILE_LOADED
             self._loading = False
             self._loaded = True
+            self.video.loaded()
+            if getattr(self, "tray", None) and self.tray.isVisible() and self.prefs.get("notifications") and not self._restored_idle:
+                self.tray.showMessage("DracoWave", self.lt.text())
             duration = self.p.duration
             self._short_track = isinstance(duration, (int, float)) and 0 < duration < 5
             if self._resume_target is not None:

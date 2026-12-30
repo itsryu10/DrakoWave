@@ -1,19 +1,46 @@
+from PyQt6.QtGui import QColor
+
 THEMES = {
-    "vetro_chiaro": ("Vetro Chiaro", "vetro", (244, 245, 250, 222), (17, 17, 19), None, "#5856d6", "#ffffff"),
-    "vetro_scuro": ("Vetro Scuro", "vetro", (22, 22, 26, 215), (255, 255, 255), None, "#0a5fc2", "#ffffff"),
-    "vetro_tramonto": ("Vetro Tramonto", "vetro", (118, 30, 70, 215), (255, 255, 255), None, "#ffb340", "#2a1400"),
-    "ghiera_ghiaccio": ("Ghiera Ghiaccio", "ghiera", (236, 239, 245, 240), (23, 24, 28), "#ffffff", "#4438ca", "#ffffff"),
-    "ghiera_notte": ("Ghiera Notte", "ghiera", (24, 25, 30, 235), (255, 255, 255), "#0f1420", "#0a5fc2", "#ffffff"),
-    "ghiera_drago": ("Ghiera Drago", "ghiera", (120, 16, 28, 235), (255, 255, 255), "#1a0c0e", "#d3202f", "#ffffff"),
-    "barra_chiaro": ("Barra Chiaro", "barra", (242, 242, 240, 240), (20, 20, 22), None, "#5b2be0", "#ffffff"),
-    "barra_scuro": ("Barra Scuro", "barra", (24, 24, 28, 232), (255, 255, 255), None, "#7a5cff", "#ffffff"),
-    "barra_drago": ("Barra Drago", "barra", (120, 16, 28, 235), (255, 255, 255), None, "#d3202f", "#ffffff"),
+    "vetro": ('Vetro', 'vetro', (22, 22, 26, 215), (255, 255, 255), None, '#0a5fc2', '#ffffff'),
+    "ipod_classic": ('iPod Classic', 'ghiera', (220, 223, 228, 255), (19, 30, 46), '#f6f9ff', '#1359a4', '#ffffff'),
+    "ipod_nano": ('iPod Nano', 'ghiera', (128, 12, 72, 255), (255, 249, 253), '#27142d', '#ff96c6', '#330722'),
+    "barra": ('Barra', 'barra', (24, 24, 28, 232), (255, 255, 255), None, '#7a5cff', '#ffffff'),
 }
 
-THEMES.update({
-    "draco_default": ("Draco Default", "vetro", (8, 8, 18, 253), (255, 246, 245), None, "#9139ee", "#ffffff"),
-    "ipod_classic": ("iPod Classic", "ghiera", (220, 223, 228, 255), (19, 30, 46), "#f6f9ff", "#1359a4", "#ffffff"),
-    "ipod_nano": ("iPod Nano", "ghiera", (128, 12, 72, 255), (255, 249, 253), "#27142d", "#ff96c6", "#330722"),
-    "dark_neon": ("Dark Neon", "vetro", (8, 15, 23, 249), (231, 255, 250), None, "#32f9c5", "#041d22"),
-    "retro_wave": ("Retro Wave", "vetro", (43, 13, 69, 244), (255, 239, 249), None, "#ff83ce", "#300640"),
-})
+# Only for importing pre-revision settings.
+LEGACY = {
+    "vetro_chiaro": ('vetro', '#f4f5fa', '#5856d6', 222),
+    "vetro_scuro": ('vetro', '#16161a', '#0a5fc2', 215),
+    "vetro_tramonto": ('vetro', '#761e46', '#ffb340', 215),
+    "ghiera_ghiaccio": ('ipod_classic', '#eceff5', '#4438ca', 240),
+    "ghiera_notte": ('ipod_classic', '#18191e', '#0a5fc2', 235),
+    "ghiera_drago": ('ipod_classic', '#78101c', '#d3202f', 235),
+    "barra_chiaro": ('barra', '#f2f2f0', '#5b2be0', 240),
+    "barra_scuro": ('barra', '#18181c', '#7a5cff', 232),
+    "barra_drago": ('barra', '#78101c', '#d3202f', 235),
+    "draco_default": ('vetro', '#080812', '#9139ee', 253),
+    "dark_neon": ('vetro', '#080f17', '#32f9c5', 249),
+    "retro_wave": ('vetro', '#2b0d45', '#ff83ce', 244),
+}
+
+
+def ink(color):
+    def linear(c):
+        return c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+    light = sum(linear(c) * weight for c, weight in zip(color.getRgbF(), (.2126, .7152, .0722)))
+    return "#000000" if light > .179 else "#ffffff"
+
+
+def palette(key, options):
+    default = THEMES[key]
+    if not isinstance(options, dict) or not options:
+        return default
+    shell = QColor(str(options.get("shell", "")))
+    accent = QColor(str(options.get("accent", "")))
+    alpha = options.get("alpha")
+    if not shell.isValid() or not accent.isValid() or type(alpha) != int:
+        return default
+    shell.setAlpha(max(175, min(255, alpha)))
+    fg = QColor(ink(shell)).getRgb()[:3]
+    screen = ("#171923" if fg[0] else "#fafbff") if default[4] else None
+    return (*default[:2], shell.getRgb(), fg, screen, accent.name(), ink(accent))

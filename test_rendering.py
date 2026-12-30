@@ -21,7 +21,7 @@ class RenderingTests(unittest.TestCase):
         self.win = player.MediaPlayer()
         self.addCleanup(self.win.close)
         self.win.tmr.stop()
-        self.win._on_theme_changed("barra_scuro")
+        self.win._on_theme_changed("barra")
         self.bar = self.win.bar
 
     def test_artwork_reused_until_source_changes(self):
@@ -31,20 +31,20 @@ class RenderingTests(unittest.TestCase):
         with patch.object(player, "round_pix", wraps=player.round_pix) as convert:
             for _ in range(40):
                 self.bar.sync()
-            self.win._on_theme_changed("barra_drago")
+            self.win._on_theme_changed("barra")
             self.assertEqual(convert.call_count, 1)
-            self.win._on_theme_changed("ghiera_notte")
+            self.win._on_theme_changed("ipod_classic")
             pix.fill(player.QColor("blue"))
             self.win.cov.setPixmap(pix)
             self.bar.sync()
             self.assertEqual(convert.call_count, 1)
-            self.win._on_theme_changed("barra_scuro")
+            self.win._on_theme_changed("barra")
             self.assertEqual(convert.call_count, 2)
             self.assertEqual(self.bar.cov.pixmap().toImage().pixelColor(75, 75), player.QColor("blue"))
             self.win.cov.setText("♪")
             self.bar.sync()
             self.assertTrue(self.bar.cov.pixmap().isNull())
-            self.win._on_theme_changed("barra_drago")
+            self.win._on_theme_changed("barra")
             self.assertIn(self.win.th[5], self.bar.cov.styleSheet())
             self.win.cov.setPixmap(pix)
             self.bar.sync()
@@ -96,7 +96,7 @@ class RenderingTests(unittest.TestCase):
 
     def test_toggle_styles_preserve_window_size(self):
         w = self.win
-        for skin in ("barra_scuro", "ghiera_notte", "vetro_chiaro"):
+        for skin in ("barra", "ipod_classic", "vetro"):
             w._on_theme_changed(skin)
             w.resize(w.width() + 100, w.height() + 50)
             size = w.size()
@@ -111,7 +111,7 @@ class RenderingTests(unittest.TestCase):
                 self.assertEqual(w.size(), size)
 
     def test_theme_resize(self):
-        self.assertEqual(len(player.THEMES), 14)
+        self.assertEqual(len(player.THEMES), 4)
         self.win.show()
         for key in player.THEMES:
             with self.subTest(key=key):
@@ -124,19 +124,21 @@ class RenderingTests(unittest.TestCase):
 
     def test_draco_navigation_and_filters(self):
         w = self.win
-        w._on_theme_changed("draco_default")
+        w._on_theme_changed("vetro")
         w.show()
         w.library.append(["uno.wav", "due.mp4", "tre.flac"])
         w.playlist_changed()
         p = w.pl_panel
         nav = w.navigation
         nav.links["Video"][0].click()
+        from PyQt6.QtCore import QThreadPool
+        QThreadPool.globalInstance().waitForDone(3000)
+        self.app.processEvents()
         self.assertEqual(p.proxy.rowCount(), 1)
         self.assertEqual(p.proxy.index(0, 0).data(), "due")
         nav.links["Musica"][0].click()
         self.assertEqual(p.proxy.rowCount(), 2)
-        nav.links["Coda"][0].click()
-        self.assertEqual(p.view, "queue")
+        self.assertEqual(set(nav.links), {"Home", "Playlist", "Musica", "Video", "Impostazioni"})
         nav.links["Playlist"][0].click()
         self.assertEqual(p.proxy.rowCount(), 3)
         w.library.create("Seconda")
@@ -150,6 +152,137 @@ class RenderingTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(nav.shelf.isHidden())
         self.assertTrue(p.selector.isVisible())
-        w._on_theme_changed("vetro_chiaro")
+        w._on_theme_changed("vetro")
+        w.toggle_playlist()
         self.assertTrue(nav.rail.isHidden())
         self.assertEqual(p.width(), 300)
+
+    def test_preferences_presets_and_mode(self):
+        from preferences import Preferences
+        w = self.win
+        dialog = Preferences(w, player.SETTINGS_PATH)
+        dialog.show()
+        self.app.processEvents()
+        engine = w.p
+        for key in player.THEMES:
+            dialog.change(key)
+            dialog.edit("shell", "#334455")
+            dialog.edit("accent", "#abcdef")
+            dialog.fade.setValue(60)
+            self.assertEqual(w.th[2], (51, 68, 85, 195))
+            self.assertEqual(w.th[5], "#abcdef")
+            with patch("preferences.QInputDialog.getText", return_value=(key, True)):
+                dialog.store()
+            dialog.reset()
+            self.assertEqual(w.th, player.THEMES[key])
+            dialog.recall()
+            self.assertEqual(w.th[5], "#abcdef")
+            w.toggle_playlist()
+            self.assertTrue(w.pl_panel.isHidden())
+            if key == "barra":
+                self.assertLess(w.height(), 200)
+            else:
+                self.assertLess(w.width(), 500)
+            w.toggle_playlist()
+            self.assertFalse(w.pl_panel.isHidden())
+        self.assertIs(w.p, engine)
+        engine.command.assert_not_called()
+        dialog.close()
+        data = player.settings.read(player.SETTINGS_PATH)
+        self.assertEqual(set(data["presets"]), set(player.THEMES))
+        self.assertTrue(data["expanded"])
+
+    def test_legacy_migration_retains_consent(self):
+        from themes import LEGACY, palette
+        for old, (expected, color, accent, alpha) in LEGACY.items():
+            data = dict(theme=old, online_covers=False, beta_channel=True)
+            key = player.settings.theme(data)
+            self.assertEqual(key, expected)
+            result = palette(key, data["appearance"][key])
+            self.assertEqual(player.QColor(*result[2]).name(), color)
+            self.assertEqual(result[2][3], alpha)
+            self.assertEqual(result[5], accent)
+            self.assertFalse(data["online_covers"])
+            self.assertTrue(data["beta_channel"])
+
+    def test_probe_filter_ignores_attached_art(self):
+        from PyQt6.QtCore import QThreadPool
+        w = self.win
+        w.library.append(["art.mp4", "movie.m4a"])
+        w.playlist_changed()
+        with patch("playlist_models.video_stream", side_effect=lambda path: path == "movie.m4a"):
+            w.navigation.links["Video"][0].click()
+            QThreadPool.globalInstance().waitForDone(3000)
+            self.app.processEvents()
+        proxy = w.pl_panel.proxy
+        self.assertEqual(proxy.rowCount(), 1)
+        self.assertEqual(proxy.index(0, 0).data(), "movie")
+        w.navigation.links["Musica"][0].click()
+        self.assertEqual(proxy.rowCount(), 1)
+        self.assertEqual(proxy.index(0, 0).data(), "art")
+
+    def test_settings_controls_and_restart(self):
+        from preferences import Preferences
+        w = self.win
+        d = Preferences(w, player.SETTINGS_PATH)
+        c = d.controls
+        channel = c["beta_channel"]
+        self.assertEqual([channel.itemText(i) for i in range(channel.count())], ["Stable", "Beta"])
+        channel.setCurrentIndex(1)
+        channel.activated.emit(1)
+        c["startup_check"].click()
+        c["autoplay"].click()
+        c["resume"].click()
+        self.assertFalse(c["autoplay"].isEnabled())
+        c["bass"].setValue(3)
+        c["mid"].setValue(-2)
+        c["high"].setValue(5)
+        c["normalize"].click()
+        self.assertIn("dynaudnorm", w.p.af)
+        self.assertEqual(w.p.af.count("equalizer="), 3)
+        for key in ("hwdec", "replaygain", "video_aspect_override"):
+            c[key].setCurrentIndex(1)
+            c[key].activated.emit(1)
+            self.assertEqual(getattr(w.p, key), c[key].currentData())
+        c["sub_visibility"].click()
+        self.assertFalse(w.p.sub_visibility)
+        for key in ("alang", "slang"):
+            c[key].setText("ita,eng")
+            c[key].editingFinished.emit()
+            self.assertEqual(getattr(w.p, key), "ita,eng")
+        c["online_covers"].click()
+        self.assertTrue(w.covers.online)
+        c["online_covers"].click()
+        self.assertFalse(w.covers.online)
+        d.change("ipod_nano")
+        d.edit("shell", "#0c1122")
+        d.fade.setValue(60)
+        w.toggle_playlist()
+        with patch("updates.UpdateDialog.check") as check:
+            d.check_updates()
+            check.assert_called_once_with(True, False)
+            w.close()
+            restored = player.MediaPlayer()
+            self.app.processEvents()
+            check.assert_called_with(True, True)
+            self.assertFalse(restored.expanded)
+            self.assertEqual(restored.theme_mode, "ipod_nano")
+            self.assertEqual(restored.th[2], (12, 17, 34, 195))
+            self.assertEqual(restored.p.alang, "ita,eng")
+            self.assertEqual(restored.p.af.count("equalizer="), 3)
+            restored.close()
+
+    def test_update_consent_and_no_downgrade(self):
+        import updates
+        d = updates.UpdateDialog(self.win)
+        with patch.object(d, "fetch") as fetch:
+            d.result(dict(tag_name="v0.1.0", body=""), True)
+            self.assertTrue(d.install.isHidden())
+            self.assertTrue(d.isHidden())
+            d.result(dict(tag_name="v0.3.0", body=""), False)
+            self.assertTrue(d.install.isHidden())
+            d.install.show()
+            with patch.object(updates.QMessageBox, "question", return_value=updates.QMessageBox.StandardButton.No) as confirm:
+                d.download()
+                confirm.assert_called_once()
+            fetch.assert_not_called()

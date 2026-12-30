@@ -4,7 +4,6 @@ from PyQt6.QtGui import QIcon, QPixmap, QColor, QPainter, QLinearGradient
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QPushButton, QGraphicsOpacityEffect)
 
-EXTENDED = {"draco_default", "dark_neon", "retro_wave", "ipod_classic", "ipod_nano"}
 
 
 class Columns(QLabel):
@@ -13,7 +12,7 @@ class Columns(QLabel):
         painter = QPainter(self)
         painter.setPen(self.palette().windowText().color())
         for x, label in ((12, "#"), (80, "Titolo"), (80 + int((self.width()-175)*.54), "Artista"),
-                         (self.width()-82, "Durata")):
+                         (self.width()-59, "Durata")):
             painter.drawText(x, 14, label)
         painter.end()
 
@@ -35,8 +34,7 @@ class Navigation:
         for icon, label, view, types in (
                 ("⌂", "Home", "playlist", None), ("♫", "Playlist", "playlist", None),
                 ("♪", "Musica", "playlist", audio), ("▷", "Video", "playlist", video),
-                ("♡", "Preferiti", "favorites", None), ("◷", "Recenti", "history", None),
-                ("☷", "Coda", "queue", None)):
+                ):
             b = QPushButton()
             b.setCheckable(True)
             b.setToolTip(label)
@@ -181,25 +179,23 @@ class Navigation:
 
     def apply(self):
         w, p = self.win, self.panel
-        enabled = w.theme_mode in EXTENDED
-        if self.enabled and not enabled:
-            p.proxy.extensions = None
-            p.filter()
-            p.setVisible(self.previous)
-        if enabled and not self.enabled:
-            self.previous = not p.isHidden()
+        enabled = w.expanded
+        changed = enabled != self.enabled
+        p.setVisible(enabled)
         self.enabled = enabled
         self.rail.setVisible(enabled)
         self.shelf.setVisible(enabled)
         self.play.setVisible(enabled)
         self.columns.setVisible(enabled)
         for button in (*p.tabs.values(), p.close_btn, p.selector):
-            button.setVisible(not enabled)
+            button.hide()
         p.icon.setFixedSize(48 if enabled else 38, 48 if enabled else 38)
         p.setMinimumWidth(338 if enabled else 300)
         p.setMaximumWidth(16777215 if enabled else 300)
-        w.root_view.setMaximumWidth(310 if enabled else 16777215)
-        w.root_view.layout().setContentsMargins(*( (16, 16, 16, 18) if enabled else (34, 18, 34, 22)))
+        width = 250 if w.theme_mode == "ipod_nano" else 310
+        margins = (18, 16, 18, 18) if w.dial.wheel else (34, 18, 34, 22)
+        w.root_view.setMaximumWidth(width if enabled else 16777215)
+        w.root_view.layout().setContentsMargins(*((16, 16, 16, 18) if enabled else margins))
         w.centralWidget().layout().setContentsMargins(*((4, 4, 4, 4) if enabled else (0, 0, 0, 0)))
         if not enabled:
             w.root_view.layout().insertWidget(0, w.titlebar)
@@ -208,7 +204,6 @@ class Navigation:
             p.controls.addWidget(p.manage)
             p.manage.setStyleSheet("")
             p.selector.setStyleSheet("")
-            p.refresh()
             return
         p.head.insertWidget(4, p.manage)
         p.show()
@@ -236,33 +231,21 @@ class Navigation:
         w.centralWidget().layout().insertWidget(0, w.titlebar)
         w.titlebar.layout().setContentsMargins(16, 7, 16, 7)
         w.brand.setStyleSheet(f"color:{fg};font-weight:bold;font-size:14px")
-        for slider in (w.sl, w.vs):
-            slider.setStyleSheet(slider.styleSheet().replace(w._rgba(235), accent))
         self.columns.setStyleSheet(f"color:{w._rgba(195)};font-size:12px;padding-bottom:7px;border-bottom:1px solid {faint}")
-        w.bplay.setStyleSheet(f"background:{accent};color:{on};border-radius:{42 if w.dial.wheel else 34}px;font-size:23px")
-        if w.dial.wheel:
-            w.dial.fill = QColor("#ffffff" if w.theme_mode == "ipod_classic" else "#57103b")
-        w.btheme.setText("Temi")
         for label in (w.lt, w.la, w.lb):
             label.setMinimumWidth(0)
         self.resize()
-        p.refresh()
+        if changed:
+            p.refresh()
 
 
 def surface(win):
     """Use a single backing surface, including the translucent window edge."""
     base = QColor(*win.th[2])
-    if win.theme_mode not in EXTENDED:
+    if not win.dial.wheel:
         return base
     gradient = QLinearGradient(0, 0, 0, win.height())
-    top, bottom = {
-        "retro_wave": ("#652067", "#10092d"),
-        "dark_neon": ("#00303e", "#020c14"),
-        "draco_default": ("#1e1d36", "#0c0b1a"),
-        "ipod_classic": ("#fafafa", "#b8bec9"),
-        "ipod_nano": ("#c93eaa", "#81226e"),
-    }[win.theme_mode]
-    gradient.setColorAt(0, QColor(top))
-    gradient.setColorAt(.07, base)
-    gradient.setColorAt(1, QColor(bottom))
+    gradient.setColorAt(0, base.lighter(112))
+    gradient.setColorAt(.32, base)
+    gradient.setColorAt(1, base.darker(112))
     return gradient

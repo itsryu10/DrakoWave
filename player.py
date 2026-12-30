@@ -1,8 +1,9 @@
-from draco import Navigation, EXTENDED, surface
+from draco import Navigation, surface
 from engine import PlaybackMixin
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
 import settings
-from themes import THEMES
+from themes import THEMES, LEGACY, palette
+from video import VideoWindow
 from tray import TrayMixin
 import math
 import time
@@ -65,11 +66,9 @@ class TrackDelegate(QStyledItemDelegate):
         path = index.data(Qt.ItemDataRole.UserRole)
         track = self.win.covers.get(path)
         title, artist = (track.title, track.artist) if track else (Path(path).stem, UNKNOWN)
-        if artist == UNKNOWN and Path(path).suffix.lower() in VIDEO_EXTS:
+        if artist == UNKNOWN and panel and panel.tracks.video.get(path):
             artist = "Video"
         if panel:
-            if path in panel.favorites and not (self.win.theme_mode in EXTENDED and opt.rect.width() >= 350):
-                title = "★ " + title
             if panel.view == "history":
                 artist = panel.timestamps.get(index.data(IDENTITY), "") + " · " + artist
         dur = fmt(track.seconds) if track and track.seconds else ""
@@ -78,7 +77,7 @@ class TrackDelegate(QStyledItemDelegate):
         p.save(); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
         selected = opt.state & QStyle.StateFlag.State_Selected
         alpha = 85 if selected else 58 if current else 36 if opt.state & QStyle.StateFlag.State_MouseOver else 0
-        extended = panel and getattr(self.win, "theme_mode", None) in EXTENDED and r.width() >= 350
+        extended = panel and getattr(self.win, "expanded", False) and r.width() >= 350
         if alpha:
             highlight = QColor(accent) if extended else QColor(*fg)
             highlight.setAlpha(alpha + (15 if extended else 0))
@@ -105,15 +104,6 @@ class TrackDelegate(QStyledItemDelegate):
             p.drawText(mark, Qt.AlignmentFlag.AlignCenter, "▶")
         f.setPixelSize(11); p.setFont(f)
         right = r.right() - 12
-        if extended:
-            heart = "♥" if path in panel.favorites else "♡"
-            f.setPixelSize(17)
-            p.setFont(f)
-            p.setPen(QColor(accent) if heart == "♥" else QColor(*fg))
-            p.drawText(QRect(r.right()-28, r.top(), 28, r.height()), Qt.AlignmentFlag.AlignCenter, heart)
-            right -= 26
-            f.setPixelSize(12)
-            p.setFont(f)
         p.setPen(QColor(*fg, 160))
         p.drawText(QRect(right - 48, r.top(), 48, r.height()), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dur)
         x = badge.right() + 13; w = right - 56 - x
@@ -142,16 +132,18 @@ class Dial(QWidget):
     def place(self):
         w, h = self.win, self.width(); c = h // 2
         if self.wheel:
-            x = c - 110
+            scale = (self.height()-2) / 220
+            x = c - (self.height()-2)//2
             for b, gx, gy, bw, bh in ((w.bmenu, 70, 8, 80, 36), (w.bp, 10, 86, 48, 48), (w.bplay, 68, 68, 84, 84), (w.bn, 162, 86, 48, 48), (w.btheme2, 70, 176, 80, 36)):
-                b.setGeometry(x + gx, gy, bw, bh)
+                b.setGeometry(x + round(gx*scale), round(gy*scale), round(bw*scale), round(bh*scale))
         else:
             w.bp.setGeometry(c - 98, 14, 48, 48); w.bplay.setGeometry(c - 34, 4, 68, 68); w.bn.setGeometry(c + 50, 14, 48, 48)
     def resizeEvent(self, e): self.place()
     def paintEvent(self, e):
         if not self.wheel: return
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setBrush(self.fill); p.setPen(QColor(127, 127, 127, 90))
-        p.drawEllipse(self.width() // 2 - 110, 0, 220, 220); p.end()
+        d = self.height()-2
+        p.drawEllipse((self.width()-d)//2, 0, d, d); p.end()
     def wheelEvent(self, e):
         if self.wheel: self.win.vs.setValue(self.win.vs.value() + (5 if e.angleDelta().y() > 0 else -5))
 
@@ -180,7 +172,7 @@ class BarView(QWidget):
         self.dots = row((("", "Minimizza", win.showMinimized), ("", "Chiudi", win.close)), 13)
         for b, c in zip(self.dots, ("#febc2e", "#ff5f57")): b.setStyleSheet(f"QPushButton{{background:{c};border:none;border-radius:6px;}}")
         self.bp, self.bplay, self.bn = row((("\u23ee", "Precedente", win.prev), ("\u25b6", "Play / Pausa", win.toggle), ("\u23ed", "Successivo", win.next)), 46)
-        self.bo, self.bs, self.br, self.bpl, self.btheme = row((("\U0001f4c2", "Apri file o cartella", win.open_files), ("\U0001f500", "Casuale", win.toggle_shuf), ("\U0001f501", "Ripeti brano", win.toggle_rep), ("\u2630", "Playlist", win.toggle_playlist), ("\U0001f3a8", "Cambia tema", win._theme_menu)), 32)
+        self.bo, self.bs, self.br, self.bpl, self.btheme = row((("\U0001f4c2", "Apri file o cartella", win.open_files), ("\U0001f500", "Casuale", win.toggle_shuf), ("\U0001f501", "Ripeti brano", win.toggle_rep), ("\u2630", "Playlist", win.toggle_playlist), ("\U0001f3a8", "Impostazioni", win._theme_menu)), 32)
         self.vs = QSlider(Qt.Orientation.Horizontal); self.vs.setRange(0, 100); self.vs.setFixedWidth(184); right.addWidget(self.vs, alignment=Qt.AlignmentFlag.AlignRight); h.addLayout(right)
         self.sl.sliderPressed.connect(lambda: setattr(win, "_seek", True)); self.sl.sliderMoved.connect(self._move); self.sl.sliderReleased.connect(win._seek_rel)
         self.vs.valueChanged.connect(win.vs.setValue)
@@ -256,6 +248,18 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._drag = None; self._seek = False; self.library = SQLiteLibrary(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
         preferences = settings.read(SETTINGS_PATH)
         self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = settings.theme(preferences)
+        self.prefs = preferences
+        self.appearance = preferences.setdefault("appearance", {})
+        previous = preferences.get("theme")
+        default_extended = previous in (None, "ipod_classic", "ipod_nano", "draco_default", "dark_neon", "retro_wave")
+        self.expanded = preferences.get("expanded", default_extended)
+        if isinstance(previous, str) and previous in LEGACY:
+            settings.update(SETTINGS_PATH, dict(appearance=self.appearance, theme=self.theme_mode,
+                                                expanded=self.expanded, legacy_theme=previous))
+        self.extent = preferences.get("extent")
+        if not (isinstance(self.extent, list) and len(self.extent) == 2
+                and all(type(v) is int and 0 < v < 32768 for v in self.extent)):
+            self.extent = [1190, 700]
         self._loaded = False
         online = preferences.get("online_covers") is True
         self.covers = Covers(self, ALL_EXTS, online)
@@ -263,16 +267,28 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._last_save = None
         self._save_error = None
         self._saved.connect(self._save_finished, Qt.ConnectionType.QueuedConnection)
-        self._ui(); self._mpv(); self.load_playlist()
+        self._ui()
+        if QApplication.platformName() == "xcb":
+            point = preferences.get("position")
+            if isinstance(point, list) and len(point) == 2 and all(type(v) is int for v in point):
+                from PyQt6.QtCore import QPoint
+                if QApplication.screenAt(QPoint(*point)):
+                    self.move(*point)
+        self._mpv()
+        self.load_playlist()
         self.tmr = QTimer(self); self.tmr.setInterval(250); self.tmr.timeout.connect(self._prog); self.tmr.timeout.connect(self.bar.sync); self.tmr.start()
         self._init_tray()
+        if getattr(self, "tray", None):
+            self.tray.setVisible(preferences.get("tray", True))
+        QShortcut(QKeySequence("Ctrl+L"), self).activated.connect(self.toggle_playlist)
+        QShortcut(QKeySequence("Ctrl+,"), self).activated.connect(self._theme_menu)
         self.updater = None
         if preferences.get("startup_check") is True:
             QTimer.singleShot(0, lambda: self.check_updates(True))
         self._mpris_bus=QDBusConnection.sessionBus(); self._mpris_ok=bool(self._mpris_bus.isConnected() and self._mpris_bus.registerService("org.mpris.MediaPlayer2.DracoWave")); (MprisRootAdaptor(self),MprisPlayerAdaptor(self),self._mpris_bus.registerObject("/org/mpris/MediaPlayer2",self)) if self._mpris_ok else None; self._last_mpris_state=None
         self.covers.custom = self.library.collections.artwork
-        if self.library.resume:
-            self._play_current(restore=True, paused=True)
+        if self.library.resume and preferences.get("resume", True):
+            self._play_current(restore=True, paused=not preferences.get("autoplay", False))
 
     def _button(self, text, tip, fn, parent=None):
         b = QPushButton(text, parent) if parent else QPushButton(text); b.setToolTip(tip); b.clicked.connect(fn); return b
@@ -287,7 +303,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel("Trascina qui\naudio o video"); self.cov.setFixedSize(COVER, COVER)
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
         self.vw = QWidget(); self.vw.setAttribute(Qt.WidgetAttribute.WA_DontCreateNativeAncestors); self.vw.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
-        self.vw.setStyleSheet("background:black;border-radius:14px;"); self.stage.addWidget(self.vw); lay.addWidget(self.stage, stretch=1)
+        lay.addWidget(self.stage, stretch=1)
         self.lt = QLabel("Nessun file"); self.la = QLabel("Apri o trascina un file"); self.lb = QLabel("")
         for l in (self.lt, self.la, self.lb): l.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.addWidget(l)
         self.lt.setWordWrap(True)
@@ -297,49 +313,44 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.dial = Dial(self); lay.addSpacing(8); lay.addWidget(self.dial)
         self.bp = self._button("\u23ee", "Precedente", self.prev, self.dial); self.bplay = self._button("\u25b6", "Play / Pausa", self.toggle, self.dial)
         self.bn = self._button("\u23ed", "Successivo", self.next, self.dial)
-        self.bmenu = self._button("LISTA", "Playlist", self.toggle_playlist, self.dial); self.btheme2 = self._button("TEMA", "Cambia tema", self._theme_menu, self.dial)
+        self.bmenu = self._button("LISTA", "Playlist", self.toggle_playlist, self.dial); self.btheme2 = self._button("⚙", "Impostazioni", self._theme_menu, self.dial)
         vr = QHBoxLayout(); vr.setContentsMargins(24, 2, 24, 2)
         self.vs = QSlider(Qt.Orientation.Horizontal); self.vs.setRange(0, 100); self.vs.setValue(80); self.vs.setToolTip("Volume: 80%"); self.vs.valueChanged.connect(self._set_vol)
         self.vol_icons = [QLabel("\U0001f508"), QLabel("\U0001f50a")]
         vr.addWidget(self.vol_icons[0]); vr.addWidget(self.vs, stretch=1); vr.addWidget(self.vol_icons[1]); lay.addLayout(vr)
         br = QHBoxLayout()
         self.bo = self._button("\U0001f4c2", "Apri file o cartella", self.open_files); self.bs = self._button("\U0001f500", "Casuale", self.toggle_shuf)
-        self.br = self._button("\U0001f501", "Ripeti brano", self.toggle_rep); self.btheme = self._button("Tema", "Cambia tema", self._theme_menu)
+        self.br = self._button("\U0001f501", "Ripeti brano", self.toggle_rep); self.btheme = self._button("Tema", "Impostazioni", self._theme_menu)
         self.bpl = self._button("\u2630", "Playlist", self.toggle_playlist)
         for b in (self.bo, self.bs, self.br, self.bpl): b.setFixedSize(38, 38)
         self.btheme.setFixedHeight(34)
         br.addWidget(self.bo); br.addWidget(self.bs); br.addStretch(); br.addWidget(self.btheme); br.addStretch(); br.addWidget(self.br); br.addWidget(self.bpl); lay.addLayout(br)
         self.takeCentralWidget(); box = QWidget(self); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
         self.pl_panel = PlaylistPanel(self, box, TrackDelegate, ALL_EXTS); self.pl_panel.setFixedWidth(PL_WIDTH); h.addWidget(self.pl_panel); h.addWidget(root, stretch=1)
-        self.root_view = root; self.bar = BarView(self); self.bar.hide(); h.addWidget(self.bar, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
+        self.root_view = root; self.bar = BarView(self); self.bar.hide(); self.box = box
         self.bar.vs.setValue(self.vs.value()); self.bar.sl.installEventFilter(self); self.vs.valueChanged.connect(self.bar.vs.setValue)
         frame = QWidget()
         outer = QVBoxLayout(frame)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        outer.addWidget(box)
+        outer.addWidget(box, 1)
+        outer.addWidget(self.bar)
+        self.bpl.setText("LISTA")
+        self.bar.bpl.setText("LISTA")
+        self.bpl.setFixedWidth(58)
+        self.bar.bpl.setFixedWidth(54)
+        self.bar.btheme.setText("⚙")
         self.setCentralWidget(frame)
+        self.video = VideoWindow(self, fmt)
         self.navigation = Navigation(self, h, AUDIO_EXTS, VIDEO_EXTS)
         self._apply_theme()
     def _rgba(self, alpha):
         r, g, b = self.th[3]; return f"rgba({r},{g},{b},{alpha})"
     def _theme_menu(self):
-        m = QMenu(self)
-        for key, t in THEMES.items():
-            a = m.addAction(t[0]); a.setCheckable(True); a.setChecked(key == self.theme_mode); a.triggered.connect(lambda _=False, k=key: self._on_theme_changed(k))
-        m.addSeparator()
-        action = m.addAction("Copertine online (MusicBrainz e Cover Art Archive)")
-        action.setCheckable(True); action.setChecked(self.covers.online)
-        action.toggled.connect(self._online_covers)
-        m.addSeparator()
-        m.addAction("Controlla aggiornamenti", lambda: self.check_updates(False))
-        prefs = settings.read(SETTINGS_PATH)
-        for label, key in (("Controlla all’avvio", "startup_check"), ("Includi beta", "beta_channel")):
-            option = m.addAction(label)
-            option.setCheckable(True)
-            option.setChecked(prefs.get(key) is True)
-            option.toggled.connect(lambda enabled, k=key: save_setting(k, enabled))
-        m.exec(QCursor.pos())
+        from preferences import Preferences
+        dialog = Preferences(self, SETTINGS_PATH)
+        dialog.exec()
+        dialog.deleteLater()
 
     def check_updates(self, silent):
         from updates import UpdateDialog
@@ -392,20 +403,21 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def _style_toggle(self, button, bar_button, active):
         rgb = self._rgba
-        colors = (rgb(110 if active else 28), rgb(255))
+        bar_button.setToolTip(button.toolTip())
+        colors = self.th[5:] if active else (rgb(28), rgb(255))
         style = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;%s}QPushButton:hover{background:%s;}"
         button.setStyleSheet(style % (*colors, 19, 14, "font-weight:bold;", rgb(60)))
         bar_button.setStyleSheet(style % (*colors, 16, 13, "", rgb(60)))
 
     def _apply_theme(self):
-        self.th = THEMES[self.theme_mode]; name, skin, bg, fg, screen, accent, on = self.th
+        self.th = palette(self.theme_mode, self.appearance.get(self.theme_mode)); name, skin, bg, fg, screen, accent, on = self.th
         wheel = skin == "ghiera"; rgb = self._rgba
         self.brand.setStyleSheet(f"color:{rgb(170)};font-size:13px;font-weight:bold;")
         self.lt.setStyleSheet(f"color:{rgb(255)};font-size:19px;font-weight:bold;")
         self.la.setStyleSheet(f"color:{rgb(200)};font-size:13px;")
         for l in (self.lb, self.le, self.lr): l.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
         for l in self.vol_icons: l.setStyleSheet(f"color:{rgb(200)};")
-        groove = "QSlider::groove:horizontal{height:6px;background:%s;border-radius:3px;}QSlider::sub-page:horizontal{background:%s;border-radius:3px;}" % (rgb(50), accent if wheel else rgb(235))
+        groove = "QSlider::groove:horizontal{height:6px;background:%s;border-radius:3px;}QSlider::sub-page:horizontal{background:%s;border-radius:3px;}" % (rgb(50), accent)
         self.sl.setStyleSheet(groove + "QSlider::handle:horizontal{width:12px;height:12px;margin:-3px 0;border-radius:6px;background:%s;}" % rgb(255))
         self.vs.setStyleSheet(groove + "QSlider::handle:horizontal{width:0px;}")
         btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;font-weight:bold;}QPushButton:hover{background:%s;}"
@@ -417,28 +429,27 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         flat = btn % ("transparent", rgb(255), 18, 16, rgb(35))
         for b in (self.bp, self.bn): b.setStyleSheet(flat)
         for b in (self.bmenu, self.btheme2): b.setStyleSheet(btn % ("transparent", rgb(255), 18, 12, rgb(35)))
-        if wheel: self.bplay.setStyleSheet(btn % (accent, on, 42, 26, accent))
-        else: self.bplay.setStyleSheet(btn % (rgb(255), "#111111" if fg == (255, 255, 255) else "#ffffff", 34, 22, rgb(220)))
-        self.dial.wheel = wheel; self.dial.fill = QColor(0, 0, 0, 80) if fg == (255, 255, 255) else QColor(255, 255, 255, 235)
-        self.dial.setFixedHeight(222 if wheel else 76); self.dial.place(); self.dial.update()
+        nano = self.theme_mode == "ipod_nano"
+        self.bplay.setStyleSheet(btn % (accent, on, 34 if nano else 42 if wheel else 34, 22, accent))
+        self.dial.wheel = wheel
+        self.dial.fill = QColor(screen or accent)
+        self.dial.setFixedHeight(182 if nano else 222 if wheel else 76)
+        self.dial.place()
+        self.dial.update()
         for w in (self.bmenu, self.btheme2): w.setVisible(wheel)
         for w in (self.bpl, self.btheme): w.setVisible(not wheel)
-        self.btheme.setText("Tema: " + name.replace("Vetro ", ""))
+        self.btheme.setText("Impostazioni")
         self.lb.setVisible(not wheel)
         self._style_cover(); self.pl_panel.restyle()
-        if self.theme_mode in EXTENDED:
-            self.bs.setText("⤨")
-            self.br.setText("↻")
-            self.bo.setText("⊞")
-            self.bpl.setText("☷")
-        else:
-            self.bs.setText("🔀")
-            self.br.setText("🔁")
-            self.bo.setText("📂")
-            self.bpl.setText("☰")
         self.root_view.setVisible(skin != "barra"); self.bar.setVisible(skin == "barra"); self.bar.restyle()
+        self.box.setVisible(self.expanded or skin != "barra")
         self.navigation.apply()
-        self._fit(); self.update()
+        self.video.restyle()
+        layout_key = self.theme_mode, self.expanded
+        if layout_key != getattr(self, "_layout_key", None):
+            self._layout_key = layout_key
+            self._fit()
+        self.update()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -446,18 +457,18 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self.navigation.resize()
 
     def _fit(self):
-        skin, opened = self.th[1], not self.pl_panel.isHidden(); extra = PL_WIDTH if opened else 0
-        if self.navigation.enabled:
-            height = 780 if self.dial.wheel else 630
-            self.setMinimumSize(742, height)
+        if self.expanded:
+            self.setMinimumSize(742, 740 if self.dial.wheel else 630)
             if not self.isMaximized():
-                self.resize(1190, max(670, height))
+                self.resize(*self.extent)
             self.navigation.resize()
-            return
-        if skin == "barra": minw, width, height = 780, 820, (500 if opened else 180)
-        else: minw, width, height = 400, 460, (752 if skin == "ghiera" else 640)
-        self.setMinimumSize(minw + extra, height)
-        if not self.isMaximized(): self.resize(width + extra, height)
+        else:
+            if self.isMaximized():
+                self.showNormal()
+            size = {"barra": (820, 180), "ipod_classic": (340, 752),
+                    "ipod_nano": (252, 688), "vetro": (420, 620)}[self.theme_mode]
+            self.setMinimumSize(*size)
+            self.resize(*size)
 
     def _on_theme_changed(self, mode):
         self.theme_mode = mode; save_setting("theme", mode); self._apply_theme()
@@ -471,7 +482,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10
             left = self.stage.mapTo(self, self.stage.rect().topLeft()).x() - 14
             p.setBrush(QColor(self.th[4])); p.drawRoundedRect(left, top, self.stage.width() + 28, bottom - top, 18, 18)
-        if self.theme_mode in EXTENDED:
+        if self.expanded:
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QColor(self.th[5]))
             p.drawRoundedRect(self.rect().adjusted(1, 1, -2, -2), rad, rad)
@@ -505,10 +516,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         if not self.queue.modified or not self.queue.visible:
             return True
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Coda modificata")
-        dialog.setText(f"Sostituire le {len(self.queue.visible)} voci in coda?")
+        dialog.setWindowTitle("Riproduzione modificata")
+        dialog.setText(f"Sostituire i {len(self.queue.visible)} brani in riproduzione?")
         replace = dialog.addButton("Sostituisci", QMessageBox.ButtonRole.AcceptRole)
-        append = dialog.addButton("Aggiungi alla coda", QMessageBox.ButtonRole.ActionRole)
+        append = dialog.addButton("Aggiungi in fondo", QMessageBox.ButtonRole.ActionRole)
         dialog.addButton(QMessageBox.StandardButton.Cancel)
         dialog.exec()
         if dialog.clickedButton() is append:
@@ -573,10 +584,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
                 self._restored_idle = False
                 return
         source = self.library.update_source_cursor()
-        vid = Path(path).suffix.lower() in VIDEO_EXTS
         self.covers.current = path
         self._cover_changed(path)
-        self.stage.setCurrentIndex(1 if vid else 0)
         try:
             if paused or self._resume_target is not None:
                 self.p.pause = True
@@ -635,7 +644,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
                 self._checkpoint_due = time.monotonic() + 1
             self.bplay.setText("▶" if self.p.pause else "⏸")
         elif self.queue.current:
-            self._play_current(restore=True)
+            self._play_current(restore=self.prefs.get("resume", True))
         elif self.playlist:
             self.play_i(self.idx)
         else:
@@ -657,7 +666,6 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.library.resume = None
         self._invalidate_playback()
         self.p.command("stop")
-        self.stage.setCurrentIndex(0)
         self.covers.current = None
         self.lt.setText("DracoWave")
         self.la.clear()
@@ -687,16 +695,22 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.queue.reset_shuffle()
         self.bs.setToolTip("Casuale (attivo)" if self.shuf else "Casuale (off)")
         self._style_toggle(self.bs, self.bar.bs, self.shuf)
+
+    def remember_extent(self):
+        if self.expanded and not self.isMaximized() and not self.isMinimized():
+            self.extent = [self.width(), self.height()]
+            save_setting("extent", self.extent)
+
     def toggle_playlist(self):
-        if self.navigation.enabled:
-            self.navigation.open("playlist")
+        self.remember_extent()
+        self.expanded = not self.expanded
+        save_setting("expanded", self.expanded)
+        self._apply_theme()
+        if self.expanded:
             self.pl_panel.list.setFocus()
-            return
-        pl = self.pl_panel; opening = pl.isHidden()
-        pl.setVisible(opening); self._fit()
-        if not opening: self.covers.scrolled()
-        if not self.isMaximized(): self.move(self.x() + (-PL_WIDTH if opening else PL_WIDTH), self.y())
-        if opening: pl.refresh(); pl.list.setFocus()
+        else:
+            self.covers.scrolled()
+
     def _refresh_playlist(self):
         if not self.pl_panel.isHidden(): self.pl_panel.refresh()
     @property
@@ -829,6 +843,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._checkpoint()
         try: pos, dur = (self.p.time_pos, self.p.duration) if self._loaded else (None, None)
         except Exception: pos, dur = None, None
+        self.video.sync(pos, dur)
         self.record_listen(pos)
         if pos is not None and dur:
             progress = int((pos / dur) * 1000)
@@ -858,6 +873,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             if answer != buttons.Discard:
                 e.ignore()
                 return
+        self.remember_extent()
+        self.video.hide()
+        if QApplication.platformName() == "xcb" and not self.isMaximized():
+            save_setting("position", [self.x(), self.y()])
         self._closing = True
         self.pl_panel.tracks.cancel.set()
         if self.pl_panel.scan:

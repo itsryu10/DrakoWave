@@ -40,6 +40,12 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             updates.authenticate(tag, manifest + b" ", signature, key)
         digest = updates.authenticate(tag, manifest, signature, key)
+        for rejected in ("v0.1.0", updates.VERSION):
+            older = json.dumps(dict(repo=updates.REPO, tag=rejected, sha256=digest)).encode()
+            message.write_bytes(older)
+            signed = subprocess.check_output(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", private, "-in", message])
+            with self.assertRaises(ValueError):
+                updates.authenticate(rejected, older, signed, key)
         with self.assertRaises(ValueError):
             updates.activate(root, data + b"x", digest, old)
         current = root / "current"
