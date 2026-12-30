@@ -24,16 +24,18 @@ DracoWave brings playback, artwork and named playlists together in a PyQt6 inter
 
 ## Local candidate v0.2.0-beta RC1
 
-New profiles open in Draco Default. Existing profiles keep their selected theme. Choose **Draco Default** from the theme menu to show the navigation rail, searchable playlists, track list and playback panel. Musica and Video filter the active playlist. On narrow windows the playlist chooser replaces the second column. Select the heart in a wide row to toggle a favorite. The original modes keep their collapsible panel.
+Use **LISTA** (Ctrl+L) to switch between the compact player and the library. **Musica** and **Video** filter the active playlist. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Press F for full screen and Esc to exit full screen.
 
-See [Arch and CachyOS testing](packaging/README.md). This branch is under development. The theme menu includes manual update checks, optional startup checks and a beta channel. Checks contact GitHub and are off by default.
+See [Arch and CachyOS testing](packaging/README.md). This branch is under development. **Impostazioni → Aggiornamenti** offers manual checks and optional checks at startup. **Stable** excludes prereleases. **Beta** includes both stable releases and prereleases. Checks contact GitHub and are off by default.
+
+The local candidate has no production verification key. Checks can report available versions but network installation stays disabled. A managed installation with an official key requires confirmation, an authentic signed manifest for a newer version and a matching SHA-256 digest. The per-user launcher can switch back to a retained previous build after closing DracoWave with `python ~/.local/share/dracowave/current/updates.py --rollback`. This switches the application only. Back up the entire profile before changing versions.
 
 ## Features
 
 - **Music and video** — Play local files with libmpv, seek through a track, adjust volume, shuffle playback or repeat the current item.
 - **Playlists** — Create, name, duplicate and export multiple lists. DracoWave automatically saves changes, the active list and each list’s selected track.
 - **Artwork** — See embedded images, nearby cover files and playlist thumbnails. Online lookup is optional and off by default.
-- **Appearance** — Choose Draco Default, Dark Neon, Retro Wave, iPod Classic or iPod Nano, or one of the nine original Vetro, Ghiera and Barra themes.
+- **Appearance** — Choose Vetro, iPod Classic, iPod Nano or Barra. Save named combinations of shell color, control color and transparency.
 - **Desktop controls** — Use MPRIS playback controls and the system tray on compatible desktops.
 
 ### Media formats
@@ -49,21 +51,6 @@ DracoWave recognizes the following file extensions when adding media. Playback d
 
 Desktop captures are pending for this prerelease.
 
-### Vetro
-
-<!-- Insert a real Vetro screenshot here once it is in the repository. -->
-Available themes include **Vetro Chiaro**, **Vetro Scuro** and **Vetro Tramonto**.
-
-### Ghiera
-
-<!-- Insert a real Ghiera screenshot here once it is in the repository. -->
-Available themes include **Ghiera Ghiaccio**, **Ghiera Notte** and **Ghiera Drago**.
-
-### Barra
-
-<!-- Insert a real Barra screenshot here once it is in the repository. -->
-Available themes include **Barra Chiaro**, **Barra Scuro** and **Barra Drago**.
-
 ## System requirements
 
 | Component | Reference environment and requirements |
@@ -71,7 +58,7 @@ Available themes include **Barra Chiaro**, **Barra Scuro** and **Barra Drago**.
 | Linux | **CachyOS x86-64** is the tested platform. Arch Linux uses the same installation steps below and has not been tested independently. Other distributions and architectures are unverified. |
 | Desktop | A graphical session, working graphics drivers and audio output. MPRIS uses the session D-Bus. Tray controls require a desktop with system tray support. |
 | Python | Python 3.14.10 was tested. No minimum version has been established. |
-| Playback | Install the system `mpv` package, including the shared libmpv library. The reference version is mpv 0.42.0. Both source and local builds need libmpv. |
+| Playback | Install the system `mpv` package, including the shared libmpv library. The reference version is mpv 0.42.0. Install FFmpeg for ffprobe stream classification. Both source and local builds need libmpv. |
 | Interface | Qt 6 with PyQt6 6.12.2, including Qt Widgets and Qt D-Bus. The virtual environment uses the Qt runtime supplied through PyQt6 dependencies. |
 | Python libraries | [requirements.txt](requirements.txt) pins PyQt6, python-mpv 1.0.8, Mutagen 1.48.1 and Pillow 13.0.0. |
 
@@ -82,7 +69,7 @@ Use a terminal on an up-to-date CachyOS or Arch Linux desktop. Run commands as y
 ### 1. Install system dependencies
 
 ```bash
-sudo pacman -S --needed python python-pip mpv
+sudo pacman -S --needed python python-pip mpv ffmpeg
 ```
 
 ### 2. Get the source
@@ -220,11 +207,10 @@ Open **Playlist** or **LISTA** and use the selector to switch lists. Switching, 
 
 Use **Ctrl+F** to search the current view by filename, title, artist or album. The filter updates after 150 ms. Local metadata can appear progressively. Double-clicking a filtered playlist row plays from the full list. **Riproduci risultati** plays only matches.
 
-- Select rows with Ctrl, Shift or Ctrl+A. Right-click or use **Gestisci** to copy, queue, favorite, apply artwork or remove a selection. **Ctrl+Enter** plays the selection. **Ctrl+Z** in the list restores the last removal if the destination has not changed.
-- Drag rows within an unfiltered playlist or queue, or use **Alt+Up/Down**. Drop on the selector to choose a playlist, or on **Coda** or **Preferiti** to copy. Drop local files or folders in the panel to import without starting playback. Escape clears a search, cancels an active folder scan or closes the panel.
-- **Riproduci dopo** gives the selected block priority even in shuffle mode. Removing the playing occurrence from **Coda** lets it finish, including when clearing the queue. **Ferma riproduzione** stops immediately and clears the listening position.
-- **Preferiti** stores one favorite per path. Custom images are copied into SQLite. A track image applies to all occurrences of its path. Playlist images belong to individual lists. Media tags stay untouched.
-- **Cronologia** is off by default. Enable it from **Gestisci** in the history view. It stores up to 1,000 local events with paths and timestamps after five seconds of playback or natural completion of a shorter track. Disabling recording retains existing history. Select entries to remove them or use **Cancella cronologia** to clear all. Keep backups private.
+- Select rows with Ctrl, Shift or Ctrl+A. Right-click or use **Gestisci** to copy, schedule playback, apply artwork or remove a selection. **Ctrl+Enter** plays the selection. **Ctrl+Z** in the list restores the last removal if the destination has not changed.
+- Drag rows within an unfiltered playlist, or use **Alt+Up/Down**. Drop on the selector to choose a playlist. Drop local files or folders in the panel to import without starting playback. Escape clears a search, cancels an active folder scan or closes the panel.
+- **Riproduci dopo** gives the selected block priority even in shuffle mode.
+- Existing favorites and history are retained in SQLite and hidden from navigation. Custom images are copied into SQLite. A track image applies to all occurrences of its path. Playlist images belong to individual lists. Media tags stay untouched.
 
 DracoWave saves the current queue occurrence and elapsed time approximately every 10 seconds during playback, after a pause or seek settles, and on normal exit. After a crash, the last completed save is used. A missing file keeps its position for a later retry. A change in file size or modification time invalidates the saved time. Playback precision depends on the media and decoder.
 
@@ -234,7 +220,7 @@ Removing entries or deleting playlists leaves the original media on disk. A sing
 
 Use **Play / Pausa**, **Precedente** and **Successivo** to control playback. Drag the progress slider to seek and the volume slider to adjust sound. Toggle **Casuale** for shuffle or **Ripeti brano** to loop the current item.
 
-Open **Tema**, **TEMA** or the palette button (**Cambia tema**). Choose a theme by its full name. The first word selects the [layout](#screenshots), so choosing **Barra Scuro** also switches to the compact bar. DracoWave remembers the selection.
+Open **Impostazioni → Aspetto** (Ctrl+,) to change skin and colors. The first launch imports legacy colors. **Ripristina questa skin** restores its defaults. Use **Libreria e copertine** to save folders and import them into the active list.
 
 On supported desktops, use the tray menu for playback, **Mostra / Nascondi** to show or hide the window and **Esci** to quit. MPRIS exposes playback status, title and artist to desktop clients and supports basic transport controls.
 
@@ -245,7 +231,7 @@ DracoWave looks for embedded art first, then nearby images, then cached download
 - For one track, match its base name, for example `Sunrise.flac` and `Sunrise.jpg`.
 - For an album, use `cover`, `folder`, `front`, `artwork` or `album` with a lowercase `.jpg`, `.jpeg`, `.png` or `.webp` extension. In folders with multiple media files, the album tag must match the folder name for shared artwork to apply, ignoring case.
 
-To enable optional lookup, open **Cambia tema** and check **Copertine online (MusicBrainz e Cover Art Archive)**. Uncheck it to disable future searches. The preference persists across launches.
+To enable optional lookup, open **Impostazioni → Libreria e copertine** and check **Cerca online con MusicBrainz e Cover Art Archive**. Uncheck it to disable future searches. The preference persists across launches.
 
 ## Privacy and storage
 
@@ -301,7 +287,6 @@ Planned areas of work, with no scheduled release dates, include
 - Improve audio output handling and playback error reporting.
 - Reduce resource use when browsing large collections.
 - Improve playlist organization and recovery of missing files.
-- Refine the layout and controls across all nine themes.
 - Explore native Linux packaging and distribution.
 
 ## Author & Acknowledgments

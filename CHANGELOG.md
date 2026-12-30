@@ -2,12 +2,12 @@
 
 ## v0.2.0-beta RC1 (local candidate)
 
-- Responsive Draco navigation, playlist search, media filters and inline favorites. Existing profiles retain their selected theme.
-
-- SQLite sessions, independent queue, resume, multi-selection, favorites, opt-in history and artwork overrides.
-- Separate playback and desktop integration modules, atomic preferences and faster large queue edits.
-- Five additional palettes, optional release checks and a prototype signed user update path.
-- Internal Arch package using system libraries.
+- Vetro, iPod Classic, iPod Nano and Barra support compact and expanded modes, live color and transparency controls, saved presets and migration of legacy colors.
+- The library retains playlist search, multi-selection, drag and drop, custom artwork, SQLite sessions, independent playback queue and resume. Favorites and history remain stored and hidden.
+- Music and video filters use ffprobe for ambiguous containers. Video uses a dedicated window with track selectors and full screen on the same libmpv session.
+- Settings now cover audio, video, playback, appearance, library folders and artwork, desktop integration and updates.
+- Stable and Beta channels support manual and optional startup checks. Network installation requires an official verification key, consent, a signed manifest for a newer version and archive verification.
+- Internal Arch package using system libraries and FFmpeg.
 
 ## v0.1.0-beta (unreleased)
 
