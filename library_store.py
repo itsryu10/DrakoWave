@@ -11,6 +11,7 @@ import sqlite3
 from tempfile import TemporaryDirectory, mkdtemp
 from uuid import uuid4
 
+from collections_store import Collections, read_collections, upgrade_collections, write_collections
 from playback_queue import PlaybackQueue, QueueItem
 from playlists import Library, validate_tracks, write_json
 
@@ -84,7 +85,7 @@ def _write_queue(db, items):
 
 def _read(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (2, 3):
+    if version not in (2, 3, 4):
         raise ValueError("Versione SQLite non supportata")
     if db.execute("PRAGMA integrity_check").fetchone() != ("ok",) or db.execute(
             "PRAGMA foreign_key_check").fetchone():
@@ -115,13 +116,15 @@ def _read(db):
                 or not isinstance(item.id, str) or not item.id.isascii() or not item.id.isalnum()):
             raise ValueError("Voce di riproduzione non valida")
     resume = None
-    if version == 3 and queue.current:
+    if version >= 3 and queue.current:
         row = db.execute("SELECT resume_id,seconds,file_size,mtime_ns FROM session WHERE singleton=1").fetchone()
         uid, seconds, size, mtime = row
         if (uid == queue.current.id and isinstance(seconds, (float, int))
                 and math.isfinite(seconds) and seconds > 0
                 and type(size) is int and size >= 0 and type(mtime) is int):
             resume = ResumePoint(*row)
+    if version >= 4:
+        queue.restore_state(json.loads(db.execute("SELECT queue_state FROM session").fetchone()[0]))
     return entries, active, queue, revision, sources, resume
 
 
@@ -129,6 +132,7 @@ class SQLiteLibrary(Library):
     def __init__(self, directory):
         super().__init__(directory)
         self.database = directory / "library-v2.sqlite3"
+        self.collections = Collections()
         self.queue = PlaybackQueue()
         self.resume = None
         self._executor = None
@@ -136,8 +140,36 @@ class SQLiteLibrary(Library):
         self.source_changed = False
 
     def create(self, name=None, duplicate=False):
+        source = self.active if duplicate else None
         super().create(name, duplicate)
         self.current["ids"] = [uuid4().hex for _ in self.current["items"]]
+        if duplicate:
+            self.create_copy_art(source)
+
+    def create_copy_art(self, source):
+        data = self.collections.artwork.get(("playlist", source))
+        if data:
+            self.collections = self.collections.with_art("playlist", [self.active], data)
+
+    def delete(self):
+        self.collections = self.collections.with_art("playlist", [self.active], None)
+        super().delete()
+
+    def set_rows(self, key, rows):
+        entry = self.entries[key]
+        old = entry["ids"][entry["idx"]] if entry["ids"] else None
+        entry["ids"] = [uid for uid, path in rows]
+        entry["items"] = [path for uid, path in rows]
+        entry["idx"] = (entry["ids"].index(old) if old in entry["ids"]
+                        else min(max(0, entry["idx"]), len(rows) - 1))
+
+    def insert(self, key, paths, pos=None):
+        entry = self.entries[key]
+        rows = list(zip(entry["ids"], entry["items"]))
+        if pos is None:
+            pos = len(rows)
+        rows[pos:pos] = [(uuid4().hex, path) for path in paths]
+        self.set_rows(key, rows)
 
     def append(self, paths):
         paths = list(paths)
@@ -216,6 +248,7 @@ class SQLiteLibrary(Library):
                 db.execute("INSERT INTO session VALUES(1,?,?,0,?)",
                            (source.active, queue.index, _fingerprint(files)))
                 _upgrade_session(db)
+                upgrade_collections(db)
             with _connect(candidate, "ro") as db:
                 entries, active, restored, _, _, _ = _read(db)
             if (list(entries.items()) != list(source.entries.items()) or active != source.active
@@ -237,6 +270,9 @@ class SQLiteLibrary(Library):
             entries, active, queue, revision, sources, resume = _read(db)
             if db.execute("PRAGMA user_version").fetchone() == (2,):
                 _upgrade_session(db)
+            if db.execute("PRAGMA user_version").fetchone() == (3,):
+                upgrade_collections(db)
+            self.collections = self._saved_collections = read_collections(db)
         self.resume = resume
         self._saved_meta = self._metadata(entries)
         self.entries, self.active, self.queue = entries, active, queue
@@ -256,7 +292,8 @@ class SQLiteLibrary(Library):
         if self.resume and (not self.queue.current or self.resume.item_id != self.queue.current.id):
             self.resume = None
         self._pending = self._executor.submit(self._commit, entries, self.active,
-                                              self.queue.items, self.queue.index, self.resume)
+                                              self.queue.items, self.queue.index, self.resume,
+                                              self.collections, json.dumps(self.queue.state()))
         return self._pending
 
     def save(self):
@@ -276,17 +313,20 @@ class SQLiteLibrary(Library):
         return {key: (pos, entry["name"], entry["idx"])
                 for pos, (key, entry) in enumerate(entries.items())}
 
-    def _commit(self, entries, active, items, index, resume):
+    def _commit(self, entries, active, items, index, resume, collections, queue_state):
         # Only the single writer advances the revision and the committed snapshot.
         with _connect(self.database, "rw") as db:
             values = resume or (None, None, None, None)
             changed = db.execute("UPDATE session SET active=?,cursor=?,revision=revision+1,"
-                                 "resume_id=?,seconds=?,file_size=?,mtime_ns=? "
+                                 "resume_id=?,seconds=?,file_size=?,mtime_ns=?,"
+                                 "history_enabled=?,last_item=?,queue_state=? "
                                  "WHERE singleton=1 AND revision=?",
-                                 (active, index, *values, self._revision))
+                                 (active, index, *values, collections.enabled, collections.last_item,
+                                  queue_state, self._revision))
             if changed.rowcount != 1:
                 self.writable = False
                 raise ValueError("Archivio modificato da un'altra istanza. Esportare prima di riaprire.")
+            write_collections(db, self._saved_collections, collections)
             deleted = self._saved_ids.keys() - entries.keys()
             db.executemany("DELETE FROM playlists WHERE id=?", ((key,) for key in deleted))
             cleanup = bool(deleted)
@@ -306,6 +346,7 @@ class SQLiteLibrary(Library):
             if cleanup:
                 db.execute("DELETE FROM tracks WHERE id NOT IN (SELECT track FROM entries) "
                            "AND id NOT IN (SELECT track FROM queue)")
+        self._saved_collections = collections
         self._revision += 1
         self._saved_meta = meta
         self._saved_ids = {key: entry["ids"] for key, entry in entries.items()}
@@ -319,13 +360,18 @@ class SQLiteLibrary(Library):
                 or any(p.parent == root and p.name.startswith("backup-v1-") for p in target.parents)):
             raise ValueError("Destinazione riservata agli archivi di DracoWave")
 
-    def export(self, path):
+    def _check_json(self, path):
         self._check_destination(path)
+        if path.suffix.lower() != ".json" or path.is_symlink():
+            raise ValueError("Scegli un file JSON per l’esportazione")
+
+    def export(self, path):
+        self._check_json(path)
         super().export(path)
 
     def export_v1(self, path):
         """Export all playlists in the old format without changing the original files."""
-        self._check_destination(path)
+        self._check_json(path)
         entries = {key: {k: entry[k] for k in ("name", "items", "idx")}
                    for key, entry in self.entries.items()}
         write_json(path, {"version": 1, "active": self.active, "playlists": entries})
@@ -338,6 +384,8 @@ class SQLiteLibrary(Library):
             with _connect(self.database, "ro") as src, _connect(copy, "rwc") as dst:
                 src.backup(dst)
                 _read(dst)
+                if dst.execute("PRAGMA user_version").fetchone() == (4,):
+                    read_collections(dst)
             copy.chmod(0o600)
             os.link(copy, path)
 

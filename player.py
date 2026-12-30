@@ -3,7 +3,10 @@ import math
 import stat
 import time
 import sys, locale
-from covers import Covers, UNKNOWN
+from playlist_panel import PlaylistPanel
+from playlist_models import IDENTITY
+from collections import OrderedDict
+from covers import Covers, UNKNOWN, remember
 from pathlib import Path
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtSlot, pyqtProperty, pyqtClassInfo, QSize, QRect, QMetaType
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QCursor, QFont, QShortcut, QKeySequence
@@ -121,28 +124,54 @@ class MprisPlayerAdaptor(QDBusAbstractAdaptor):
 PL_WIDTH = 300
 COVER = 190
 CHECKPOINT_SECONDS = 10
+def artwork(covers, path, track):
+    custom = getattr(covers, "custom", {}).get(("track", path))
+    if custom:
+        pix = QPixmap()
+        if pix.loadFromData(custom):
+            return pix
+    if track and track.image is not None:
+        return QPixmap.fromImage(track.image)
+    return None
+
+
 class TrackDelegate(QStyledItemDelegate):
     def __init__(self, win, parent):
         super().__init__(parent); self.win = win
+        self.thumbnails = OrderedDict()
     def sizeHint(self, opt, index): return QSize(0, 56)
     def paint(self, p, opt, index):
-        current = self.win.is_current_row(index.row())
+        panel = getattr(self.parent(), "panel", None)
+        current = panel.current(index) if panel else self.win.is_current_row(index.row())
         path = index.data(Qt.ItemDataRole.UserRole)
         track = self.win.covers.get(path)
         title, artist = (track.title, track.artist) if track else (Path(path).stem, UNKNOWN)
         if artist == UNKNOWN and Path(path).suffix.lower() in VIDEO_EXTS:
             artist = "Video"
+        if panel:
+            if path in panel.favorites:
+                title = "★ " + title
+            if panel.view == "history":
+                artist = panel.timestamps.get(index.data(IDENTITY), "") + " · " + artist
         dur = fmt(track.seconds) if track and track.seconds else ""
         r = opt.rect.adjusted(0, 3, 0, -3)
         fg, accent, on = self.win.th[3], self.win.th[5], self.win.th[6]
         p.save(); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
-        alpha = 58 if current else 36 if opt.state & QStyle.StateFlag.State_MouseOver else 26 if opt.state & QStyle.StateFlag.State_Selected else 0
+        selected = opt.state & QStyle.StateFlag.State_Selected
+        alpha = 85 if selected else 58 if current else 36 if opt.state & QStyle.StateFlag.State_MouseOver else 0
         if alpha:
             p.setBrush(QColor(*fg, alpha)); p.drawRoundedRect(r, 12, 12)
         badge = QRect(r.left() + 7, r.top() + 7, 36, 36)
         f = QFont(opt.font)
-        if track and track.image is not None:
-            p.drawPixmap(badge, round_pix(QPixmap.fromImage(track.image), 36, 7))
+        custom = getattr(self.win.covers, "custom", {}).get(("track", path))
+        if custom or (track and track.image is not None):
+            key = (path, custom or track.image.cacheKey(), opt.widget.devicePixelRatioF() if opt.widget else 1)
+            if key not in self.thumbnails:
+                pix = artwork(self.win.covers, path, track)
+                if pix:
+                    remember(self.thumbnails, key, round_pix(pix, 36, 7), 256)
+            if key in self.thumbnails:
+                p.drawPixmap(badge, self.thumbnails[key])
         else:
             p.setBrush(QColor(accent)); p.drawRoundedRect(badge, 7, 7)
             f.setPixelSize(18); p.setFont(f); p.setPen(QColor(on))
@@ -161,141 +190,6 @@ class TrackDelegate(QStyledItemDelegate):
             f.setPixelSize(size); f.setBold(bold); p.setFont(f); p.setPen(QColor(*fg, a))
             p.drawText(QRect(x, r.top() + y, w, 18), Qt.AlignmentFlag.AlignVCenter, p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, w))
         p.restore()
-
-class PlaylistPanel(QWidget):
-    def __init__(self, win, parent):
-        super().__init__(parent); self.win = win
-        lay = QVBoxLayout(self); lay.setContentsMargins(24, 16, 24, 24); lay.setSpacing(12)
-        head = QHBoxLayout(); names = QVBoxLayout(); names.setSpacing(2)
-        t = QLabel("Playlist"); t.setStyleSheet("color:#fff;font-size:20px;font-weight:bold;")
-        self.count = QLabel(); self.count.setStyleSheet("color:rgba(255,255,255,160);font-size:12px;")
-        names.addWidget(t); names.addWidget(self.count); head.addLayout(names); head.addStretch()
-        x = QPushButton("\u2715"); x.setFixedSize(26, 26); x.setToolTip("Chiudi la playlist (Esc)")
-        x.setStyleSheet("QPushButton{background:rgba(255,255,255,28);color:rgba(255,255,255,210);border:none;border-radius:13px;}QPushButton:hover{background:rgba(255,255,255,55);}")
-        x.clicked.connect(win.toggle_playlist); head.addWidget(x, alignment=Qt.AlignmentFlag.AlignTop); lay.addLayout(head)
-        controls = QHBoxLayout()
-        self.selector = QComboBox()
-        self.selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.selector.activated.connect(self._select)
-        controls.addWidget(self.selector, 1)
-        self.manage = QPushButton("Gestisci")
-        menu = QMenu(self.manage)
-        menu.addAction("Aggiungi brani…", win.add_tracks)
-        menu.addSeparator()
-        menu.addAction("Nuova playlist…", lambda: self._name("Nuova playlist"))
-        menu.addAction("Rinomina…", lambda: self._name("Rinomina"))
-        menu.addAction("Duplica…", lambda: self._name("Duplica"))
-        menu.addAction("Esporta JSON…", self._export)
-        menu.addSeparator()
-        menu.addAction("Elimina…", self._delete)
-        self.manage.setMenu(menu)
-        controls.addWidget(self.manage)
-        lay.addLayout(controls)
-        self.list = QListWidget(); self.list.setUniformItemSizes(True); self.list.setMouseTracking(True); self.list.setItemDelegate(TrackDelegate(win, self.list))
-        self.list.verticalScrollBar().valueChanged.connect(win.covers.scrolled)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
-        self.list.setStyleSheet("QListWidget{background:transparent;border:none;outline:none;}QScrollBar:vertical{background:transparent;width:6px;margin:0;}QScrollBar::handle:vertical{background:rgba(255,255,255,70);border-radius:3px;min-height:30px;}QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}")
-        self.list.itemDoubleClicked.connect(lambda it: win.play_i(self.list.row(it)))
-        lay.addWidget(self.list, stretch=1)
-        self.empty = QLabel("La playlist \u00e8 vuota.\nTrascina qui audio o video."); self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty.setStyleSheet("color:rgba(255,255,255,170);font-size:13px;"); lay.addWidget(self.empty, stretch=1)
-        self.save = QPushButton("Salva playlist"); self.save.setFixedHeight(38)
-        self.save.setStyleSheet("QPushButton{background:rgba(255,255,255,32);color:#fff;border:none;border-radius:19px;font-size:13px;font-weight:bold;}QPushButton:hover{background:rgba(255,255,255,58);}")
-        self.save.clicked.connect(self._save); self.remove = QPushButton("Rimuovi brano"); self.remove.setFixedHeight(38); self.remove.setStyleSheet(self.save.styleSheet())
-        self.remove.setToolTip("Toglie il brano selezionato dalla playlist (Canc). Il file resta sul disco.")
-        self.remove.clicked.connect(self._remove)
-        foot = QHBoxLayout(); foot.setSpacing(10); foot.addWidget(self.remove); foot.addWidget(self.save); lay.addLayout(foot)
-        QShortcut(QKeySequence(Qt.Key.Key_Delete), self.list, context=Qt.ShortcutContext.WidgetShortcut).activated.connect(self._remove)
-        self.title, self.close_btn = t, x
-        for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            QShortcut(QKeySequence(key), self.list, context=Qt.ShortcutContext.WidgetShortcut).activated.connect(lambda: self.list.currentRow() >= 0 and win.play_i(self.list.currentRow()))
-        QShortcut(QKeySequence(Qt.Key.Key_Escape), self, context=Qt.ShortcutContext.WidgetWithChildrenShortcut).activated.connect(win.toggle_playlist)
-        self.hide()
-    def restyle(self):
-        rgb = self.win._rgba
-        self.title.setStyleSheet(f"color:{rgb(255)};font-size:20px;font-weight:bold;")
-        self.count.setStyleSheet(f"color:{rgb(170)};font-size:12px;"); self.empty.setStyleSheet(f"color:{rgb(180)};font-size:13px;")
-        for b, r in ((self.close_btn, 13), (self.save, 19), (self.remove, 19)):
-            b.setStyleSheet(f"QPushButton{{background:{rgb(30)};color:{rgb(255)};border:none;border-radius:{r}px;font-size:13px;font-weight:bold;}}QPushButton:hover{{background:{rgb(58)};}}")
-        self.list.viewport().update()
-    def _select(self, row):
-        key = self.selector.itemData(row)
-        library = self.win.library
-        if key in library.entries and key != library.active:
-            library.active = key
-            self.win.playlist_changed()
-
-    def _name(self, action):
-        library = self.win.library
-        name = library.current["name"]
-        if action == "Duplica":
-            name = library.suggest(name + " - copia")
-        elif action != "Rinomina":
-            name = library.suggest()
-        while True:
-            name, ok = QInputDialog.getText(self, action, "Nome della playlist", text=name)
-            if not ok:
-                return
-            try:
-                if action == "Rinomina":
-                    library.rename(name)
-                else:
-                    library.create(name, duplicate=action == "Duplica")
-            except ValueError as exc:
-                QMessageBox.warning(self, action, str(exc))
-                continue
-            self.win.playlist_changed()
-            return
-
-    def _delete(self):
-        library = self.win.library
-        buttons = QMessageBox.StandardButton
-        answer = QMessageBox.question(self, "Elimina playlist",
-            f'Eliminare «{library.current["name"]}»? I file resteranno sul disco.',
-            buttons.Yes | buttons.No, buttons.No)
-        if answer == buttons.Yes:
-            library.delete()
-            self.win.playlist_changed()
-
-    def _export(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Esporta playlist", "DracoWave.json", "JSON (*.json)")
-        if path:
-            try:
-                self.win.library.export(Path(path))
-            except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, "Esportazione non riuscita", str(exc))
-
-    def refresh_selector(self):
-        library = self.win.library
-        self.selector.clear()
-        for key, entry in library.entries.items():
-            self.selector.addItem(entry["name"], key)
-        self.selector.setCurrentIndex(self.selector.findData(library.active))
-        self.selector.setToolTip(library.current["name"])
-
-    def _remove(self):
-        row = self.list.currentRow()
-        if row < 0: return
-        self.win.remove_i(row)
-        if self.list.count(): self.list.setCurrentRow(min(row, self.list.count() - 1))
-    def _save(self):
-        if not self.win.save_playlist(): return
-        self.save.setText("Salvata \u2713")
-        QTimer.singleShot(1500, lambda: self.save.setText("Salva playlist"))
-    def refresh(self):
-        items = self.win.playlist
-        if [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())] != items:
-            self.list.clear()
-            for path in items:
-                it = QListWidgetItem(); it.setData(Qt.ItemDataRole.UserRole, path); self.list.addItem(it)
-        n = len(items); self.count.setText("1 brano" if n == 1 else f"{n} brani")
-        self.list.setVisible(bool(n)); self.empty.setVisible(not n); self.remove.setEnabled(bool(n))
-        if 0 <= self.win.idx < n:
-            self.list.setCurrentRow(self.win.idx); self.list.scrollToItem(self.list.item(self.win.idx))
-        self.list.viewport().update()
-    def paintEvent(self, e):
-        p = QPainter(self); p.fillRect(self.width() - 1, 16, 1, self.height() - 32, QColor(*self.win.th[3], 40)); p.end()
 
 class Dial(QWidget):
     def __init__(self, win):
@@ -401,6 +295,7 @@ class MediaPlayer(QMainWindow):
         self._generation = 0
         self._failed_indices = set()
         self._automatic = False
+        self.reset_listen()
         self._resume_target = None
         self._resume_play = False
         self._restored_idle = False
@@ -429,6 +324,7 @@ class MediaPlayer(QMainWindow):
         self.tmr = QTimer(self); self.tmr.setInterval(250); self.tmr.timeout.connect(self._prog); self.tmr.timeout.connect(self.bar.sync); self.tmr.start()
         self._init_tray()
         self._mpris_bus=QDBusConnection.sessionBus(); self._mpris_ok=bool(self._mpris_bus.isConnected() and self._mpris_bus.registerService("org.mpris.MediaPlayer2.DracoWave")); (MprisRootAdaptor(self),MprisPlayerAdaptor(self),self._mpris_bus.registerObject("/org/mpris/MediaPlayer2",self)) if self._mpris_ok else None; self._last_mpris_state=None
+        self.covers.custom = self.library.collections.artwork
         if self.library.resume:
             self._play_current(restore=True, paused=True)
 
@@ -468,7 +364,7 @@ class MediaPlayer(QMainWindow):
         self.btheme.setFixedHeight(34)
         br.addWidget(self.bo); br.addWidget(self.bs); br.addStretch(); br.addWidget(self.btheme); br.addStretch(); br.addWidget(self.br); br.addWidget(self.bpl); lay.addLayout(br)
         self.takeCentralWidget(); box = QWidget(self); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
-        self.pl_panel = PlaylistPanel(self, box); self.pl_panel.setFixedWidth(PL_WIDTH); h.addWidget(self.pl_panel); h.addWidget(root, stretch=1)
+        self.pl_panel = PlaylistPanel(self, box, TrackDelegate, ALL_EXTS); self.pl_panel.setFixedWidth(PL_WIDTH); h.addWidget(self.pl_panel); h.addWidget(root, stretch=1)
         self.root_view = root; self.bar = BarView(self); self.bar.hide(); h.addWidget(self.bar, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
         self.bar.vs.setValue(self.vs.value()); self.bar.sl.installEventFilter(self); self.vs.valueChanged.connect(self.bar.vs.setValue)
         self.setCentralWidget(box); self._apply_theme()
@@ -492,15 +388,17 @@ class MediaPlayer(QMainWindow):
     def _cover_changed(self, path):
         if self._closing:
             return
-        self.pl_panel.list.viewport().update()
+        if hasattr(self.pl_panel, "tracks"):
+            self.pl_panel.tracks.update_track(path, self.covers.tracks.get(path))
         if path != self.covers.current:
             return
         track = self.covers.get(path)
         self.lt.setText(track.title if track else Path(path).stem)
         self.la.setText(track.artist if track else UNKNOWN)
         self.lb.setText(track.album if track else "")
-        if track and track.image is not None:
-            self.cov.setPixmap(round_pix(QPixmap.fromImage(track.image), COVER, 18))
+        pix = artwork(self.covers, path, track)
+        if pix:
+            self.cov.setPixmap(round_pix(pix, COVER, 18))
         else:
             self.cov.setText("♪")
         self._style_cover()
@@ -644,11 +542,16 @@ class MediaPlayer(QMainWindow):
         if reason is None:  # FILE_LOADED
             self._loading = False
             self._loaded = True
+            duration = self.p.duration
+            self._short_track = isinstance(duration, (int, float)) and 0 < duration < 5
             if self._resume_target is not None:
                 self._restore_loaded()
             self._checkpoint_due = time.monotonic() + CHECKPOINT_SECONDS
             self._sync_mpris()
             return
+
+        if reason == mpv.MpvEventEndFile.EOF and self._loaded and not self._restored_idle:
+            self.record_listen(eof=True)
 
         # No automatic advance while preparing a paused startup frame, even on EOF.
         idle = self._restored_idle
@@ -666,7 +569,7 @@ class MediaPlayer(QMainWindow):
             self._sync_mpris()
         elif reason == end.EOF and self.queue.current:
             self._failed_indices.clear()
-            if self.rep:
+            if self.rep and not self.queue.detached:
                 # loop-file normally loops internally. Repeat may have been
                 # enabled after the final EOF was already queued.
                 self._play_current(automatic=True)
@@ -738,10 +641,15 @@ class MediaPlayer(QMainWindow):
         if e.button() == Qt.MouseButton.LeftButton and not self.isMaximized(): self.windowHandle().startSystemMove()
     def _max(self): self.showNormal() if self.isMaximized() else self.showMaximized()
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls(): e.acceptProposedAction()
+        if e.mimeData().hasUrls() and e.possibleActions() & Qt.DropAction.CopyAction:
+            e.setDropAction(Qt.DropAction.CopyAction)
+            e.accept()
     def dropEvent(self, e):
         files = [str(Path(u.toLocalFile())) for u in e.mimeData().urls() if Path(u.toLocalFile()).suffix.lower() in ALL_EXTS]
-        self._append_tracks(files)
+        if files and e.possibleActions() & Qt.DropAction.CopyAction:
+            e.setDropAction(Qt.DropAction.CopyAction)
+            e.accept()
+            self._append_tracks(files)
 
     def add_tracks(self):
         patterns = " ".join("*" + ext for ext in sorted(ALL_EXTS))
@@ -751,8 +659,22 @@ class MediaPlayer(QMainWindow):
             self.library.append(files)
             self.playlist_changed()
 
+    def confirm_replace(self, pairs):
+        if not self.queue.modified or not self.queue.visible:
+            return True
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Coda modificata")
+        dialog.setText(f"Sostituire le {len(self.queue.visible)} voci in coda?")
+        replace = dialog.addButton("Sostituisci", QMessageBox.ButtonRole.AcceptRole)
+        append = dialog.addButton("Aggiungi alla coda", QMessageBox.ButtonRole.ActionRole)
+        dialog.addButton(QMessageBox.StandardButton.Cancel)
+        dialog.exec()
+        if dialog.clickedButton() is append:
+            self.pl_panel.enqueue(pairs)
+        return dialog.clickedButton() is replace
+
     def _append_tracks(self, files):
-        if files:
+        if files and self.confirm_replace([("", path) for path in files]):
             first = len(self.playlist)
             self.library.append(files)
             self.play_i(first)
@@ -785,6 +707,9 @@ class MediaPlayer(QMainWindow):
         if not automatic:
             self._failed_indices.clear()
         path = self.queue.current.path
+        if not (automatic and self.rep):
+            self.reset_listen()
+            self._counted = restore and self.library.collections.last_item == self.queue.current.id
         self._file_stamp = self._stamp(path)
         point = self.library.resume if restore else None
         if paused:
@@ -832,7 +757,7 @@ class MediaPlayer(QMainWindow):
             self._playback_failed(exc)
         else:
             self.bplay.setText("▶" if paused else "⏸")
-        if source == self.library.active:
+        if source == self.library.active or self.pl_panel.view == "queue":
             self._refresh_playlist()
         else:
             self.pl_panel.list.viewport().update()
@@ -881,6 +806,30 @@ class MediaPlayer(QMainWindow):
             self._failed_indices.clear()
         if self.queue.step(direction, self.shuf, self._failed_indices):
             self._play_current(automatic)
+        elif not self.queue.current:
+            self.stop_playback()
+
+    def stop_playback(self):
+        if self.queue.detached:
+            self.queue.step(1)
+        self.library.resume = None
+        self._invalidate_playback()
+        self.p.command("stop")
+        self.stage.setCurrentIndex(0)
+        self.covers.current = None
+        self.lt.setText("DracoWave")
+        self.la.clear()
+        self.lb.clear()
+        self.cov.setText("♪")
+        self._style_cover()
+        self.sl.setValue(0)
+        self.le.setText("0:00")
+        self.lr.setText("-0:00")
+        self.bplay.setText("▶")
+        self.bar.sync()
+        self._refresh_playlist()
+        self._sync_mpris()
+        self._autosave()
 
     def prev(self):
         self._advance(-1)
@@ -918,6 +867,7 @@ class MediaPlayer(QMainWindow):
                     and self.library.current["ids"][row] == item.source)
 
     def playlist_changed(self):
+        self.covers.custom = self.library.collections.artwork
         # Navigation and edits never take ownership of the current mpv load.
         self.pl_panel.refresh_selector()
         self._refresh_playlist()
@@ -926,6 +876,7 @@ class MediaPlayer(QMainWindow):
 
     def _autosave(self):
         try:
+            self.pl_panel.save.setText("Salvataggio…")
             self._last_save = self.library.save_async()
             self._last_save.add_done_callback(self._saved.emit)
         except (OSError, ValueError) as exc:
@@ -933,6 +884,7 @@ class MediaPlayer(QMainWindow):
             self._report_save_error(exc)
 
     def _report_save_error(self, error):
+        self.pl_panel.save.setText("Riprova")
         if self._save_error != str(error):
             self._save_error = str(error)
             QMessageBox.warning(self, "Playlist non salvate", str(error))
@@ -945,6 +897,7 @@ class MediaPlayer(QMainWindow):
             self._report_save_error(future.exception())
         else:
             self._save_error = None
+            self.pl_panel.save.setText("Salvata ✓")
 
     def save_playlist(self):
         try:
@@ -974,6 +927,7 @@ class MediaPlayer(QMainWindow):
         self.br.setToolTip("Ripeti brano (attivo)" if self.rep else "Ripeti brano (off)")
         self._style_toggle(self.br, self.bar.br, self.rep)
     def _seek_to_val(self, val):
+        self._last_sample = None
         dur = self.p.duration
         if dur:
             target = (val / 1000.0) * dur
@@ -1011,11 +965,40 @@ class MediaPlayer(QMainWindow):
                         "CanGoPrevious": self.has_tracks}, QDBusArgument([], QMetaType.Type.QStringList.value)])
         self._mpris_bus.send(m)
 
+    def reset_listen(self):
+        self._listened = 0
+        self._last_sample = None
+        self._counted = False
+        self._short_track = False
+
+    def record_listen(self, pos=None, eof=False):
+        if not self.library.collections.enabled or self._counted or not self.queue.current:
+            return
+        if not eof:
+            if pos is None or self._seek or not self.playing or self.p.seeking or self.p.paused_for_cache:
+                self._last_sample = None
+                return
+            now = time.monotonic()
+            if self._last_sample:
+                wall, previous = self._last_sample
+                delta = pos - previous
+                if 0 < delta <= now - wall + 0.2:
+                    self._listened += min(delta, now - wall)
+            self._last_sample = now, pos
+        if self._listened < 5 and not (eof and self._short_track):
+            return
+        self._counted = True
+        self.library.collections = self.library.collections.listen(self.queue.current)
+        self._autosave()
+        if self.pl_panel.view == "history":
+            self._refresh_playlist()
+
     def _prog(self):
         if self._closing or self._seek: return
         self._checkpoint()
         try: pos, dur = (self.p.time_pos, self.p.duration) if self._loaded else (None, None)
         except Exception: pos, dur = None, None
+        self.record_listen(pos)
         if pos is not None and dur:
             progress = int((pos / dur) * 1000)
             if self.sl.value() != progress:
@@ -1060,6 +1043,9 @@ class MediaPlayer(QMainWindow):
                 e.ignore()
                 return
         self._closing = True
+        self.pl_panel.tracks.cancel.set()
+        if self.pl_panel.scan:
+            self.pl_panel.scan.set()
         self.library.close()
         self.covers.enable(False)
         self.tmr.stop()

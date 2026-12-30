@@ -165,7 +165,7 @@ From the source folder with the player closed, the following commands create a v
 .venv/bin/python -m library_store export-v1 "$HOME/.config/beatframe" "$HOME/dracowave-v1.json"
 ```
 
-For recovery, place a copy of the SQLite backup named `library-v2.sqlite3` in a fresh profile. For downgrade, place the version 1 export as `playlists.json` in a separate clean profile for the older version. The export preserves the lists, their order, duplicate paths, cursors and active list. Only the SQLite backup includes the independent playback queue and listening position. The development version upgrades SQLite schema 2 to 3 in a transaction, retaining the filename. Back up the database before upgrading if you need to run an earlier development build. Never replace the only copy of an existing profile.
+For recovery, place a copy of the SQLite backup named `library-v2.sqlite3` in a fresh profile. For downgrade, place the version 1 export as `playlists.json` in a separate clean profile for the older version. The export preserves the lists, their order, duplicate paths, cursors and active list. Only the SQLite backup includes the playback queue, listening position, favorites, listening history and custom artwork. The development version upgrades SQLite schemas 2 and 3 to 4 in a transaction, retaining the filename. Back up the database before upgrading if you need to run an earlier development build. Never replace the only copy of an existing profile.
 
 ### Uninstall
 
@@ -207,10 +207,18 @@ Open **Playlist** or **LISTA** and use the selector to switch lists. Switching, 
 | --- | --- |
 | Create a list | **Gestisci → Nuova playlist…** |
 | Rename or copy the active list | **Gestisci → Rinomina…** or **Duplica…** |
-| Remove a selected track | **Rimuovi brano** or **Delete** with the list focused |
-| Delete a list | **Gestisci → Elimina…** |
+| Remove a selected track | **Rimuovi** or **Delete** with the list focused |
+| Delete a list | **Gestisci → Elimina playlist…** |
 | Save the library immediately | **Salva playlist** |
 | Export the active list’s paths and track index | **Gestisci → Esporta JSON…** |
+
+Use **Ctrl+F** to search the current view by filename, title, artist or album. The filter updates after 150 ms. Local metadata can appear progressively. Double-clicking a filtered playlist row plays from the full list. **Riproduci risultati** plays only matches.
+
+- Select rows with Ctrl, Shift or Ctrl+A. Right-click or use **Gestisci** to copy, queue, favorite, apply artwork or remove a selection. **Ctrl+Enter** plays the selection. **Ctrl+Z** in the list restores the last removal if the destination has not changed.
+- Drag rows within an unfiltered playlist or queue, or use **Alt+Up/Down**. Drop on the selector to choose a playlist, or on **Coda** or **Preferiti** to copy. Drop local files or folders in the panel to import without starting playback. Escape clears a search, cancels an active folder scan or closes the panel.
+- **Riproduci dopo** gives the selected block priority even in shuffle mode. Removing the playing occurrence from **Coda** lets it finish, including when clearing the queue. **Ferma riproduzione** stops immediately and clears the listening position.
+- **Preferiti** stores one favorite per path. Custom images are copied into SQLite. A track image applies to all occurrences of its path. Playlist images belong to individual lists. Media tags stay untouched.
+- **Cronologia** is off by default. Enable it from **Gestisci** in the history view. It stores up to 1,000 local events with paths and timestamps after five seconds of playback or natural completion of a shorter track. Disabling recording retains existing history. Select entries to remove them or use **Cancella cronologia** to clear all. Keep backups private.
 
 DracoWave saves the current queue occurrence and elapsed time approximately every 10 seconds during playback, after a pause or seek settles, and on normal exit. After a crash, the last completed save is used. A missing file keeps its position for a later retry. A change in file size or modification time invalidates the saved time. Playback precision depends on the media and decoder.
 

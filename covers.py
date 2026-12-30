@@ -115,7 +115,7 @@ def cache_file(query):
     return CACHE / (key + ".img")
 
 
-def read_track(filename, extensions):
+def read_track(filename, extensions, *, metadata_only=False):
     path = Path(filename)
     track = Track(path.stem)
     audio, tags = None, {}
@@ -143,6 +143,8 @@ def read_track(filename, extensions):
             track.query = tuple(s.casefold() for s in query)
     except Exception as error:
         _diagnose("metadati", error)
+    if metadata_only:
+        return track
     try:
         for data in embedded(audio, tags):
             track.image = decode(BytesIO(data))
@@ -228,6 +230,7 @@ class Covers(QObject):
         self.online = online
         self.cancelled = Event()
         self.archive = Archive()
+        self.custom = {}
         self.tracks = OrderedDict()
         self.results = OrderedDict()
         self.pending = [OrderedDict(), OrderedDict()]
@@ -263,7 +266,7 @@ class Covers(QObject):
             self.enqueue(False, path)
         else:
             self.tracks.move_to_end(path)
-            if self.online and track.image is None and track.query:
+            if self.online and track.image is None and track.query and ("track", path) not in self.custom:
                 result = self.results.get(track.query)
                 if result and (result[0] is not None or result[1] > time.monotonic()):
                     track.image = result[0]
