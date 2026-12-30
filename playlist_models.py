@@ -135,6 +135,7 @@ class Filter(QSortFilterProxyModel):
     def __init__(self, source):
         super().__init__(source)
         self.words = ()
+        self.extensions = None
         self.setSourceModel(source)
         self.setFilterRole(SEARCH)
 
@@ -143,6 +144,8 @@ class Filter(QSortFilterProxyModel):
         self.invalidateFilter()
 
     def filterAcceptsRow(self, row, parent):
+        if self.extensions and Path(self.sourceModel().rows[row][1]).suffix.lower() not in self.extensions:
+            return False
         if not self.words:
             return True
         source = self.sourceModel()

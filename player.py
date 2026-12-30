@@ -1,3 +1,4 @@
+from draco import Navigation, EXTENDED
 from engine import PlaybackMixin
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
 import settings
@@ -67,7 +68,7 @@ class TrackDelegate(QStyledItemDelegate):
         if artist == UNKNOWN and Path(path).suffix.lower() in VIDEO_EXTS:
             artist = "Video"
         if panel:
-            if path in panel.favorites:
+            if path in panel.favorites and not (self.win.theme_mode in EXTENDED and opt.rect.width() >= 350):
                 title = "★ " + title
             if panel.view == "history":
                 artist = panel.timestamps.get(index.data(IDENTITY), "") + " · " + artist
@@ -77,9 +78,12 @@ class TrackDelegate(QStyledItemDelegate):
         p.save(); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
         selected = opt.state & QStyle.StateFlag.State_Selected
         alpha = 85 if selected else 58 if current else 36 if opt.state & QStyle.StateFlag.State_MouseOver else 0
+        extended = panel and getattr(self.win, "theme_mode", None) in EXTENDED and r.width() >= 350
         if alpha:
-            p.setBrush(QColor(*fg, alpha)); p.drawRoundedRect(r, 12, 12)
-        badge = QRect(r.left() + 7, r.top() + 7, 36, 36)
+            highlight = QColor(accent) if extended else QColor(*fg)
+            highlight.setAlpha(alpha + (15 if extended else 0))
+            p.setBrush(highlight); p.drawRoundedRect(r, 12, 12)
+        badge = QRect(r.left() + (32 if extended else 7), r.top() + 7, 36, 36)
         f = QFont(opt.font)
         custom = getattr(self.win.covers, "custom", {}).get(("track", path))
         if custom or (track and track.image is not None):
@@ -101,9 +105,32 @@ class TrackDelegate(QStyledItemDelegate):
             p.drawText(mark, Qt.AlignmentFlag.AlignCenter, "▶")
         f.setPixelSize(11); p.setFont(f)
         right = r.right() - 12
+        if extended:
+            heart = "♥" if path in panel.favorites else "♡"
+            f.setPixelSize(17)
+            p.setFont(f)
+            p.setPen(QColor(accent) if heart == "♥" else QColor(*fg))
+            p.drawText(QRect(r.right()-28, r.top(), 28, r.height()), Qt.AlignmentFlag.AlignCenter, heart)
+            right -= 26
+            f.setPixelSize(12)
+            p.setFont(f)
         p.setPen(QColor(*fg, 160))
         p.drawText(QRect(right - 48, r.top(), 48, r.height()), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dur)
         x = badge.right() + 13; w = right - 56 - x
+        if extended:
+            center = Qt.AlignmentFlag.AlignCenter
+            p.drawText(QRect(r.left(), r.top(), 30, r.height()), center, str(index.row()+1))
+            p.fillRect(r.left(), r.bottom(), r.width(), 1, QColor(*fg, 22))
+            split = int(w * .54)
+            for value, start, width, bold in ((title, x, split-6, True), (artist, x+split, w-split, False)):
+                f.setPixelSize(13)
+                f.setBold(bold)
+                p.setFont(f)
+                p.setPen(QColor(*fg, 255 if bold else 204))
+                p.drawText(QRect(start, r.top(), width, r.height()), Qt.AlignmentFlag.AlignVCenter,
+                           p.fontMetrics().elidedText(value, Qt.TextElideMode.ElideRight, width))
+            p.restore()
+            return
         for text, size, bold, a, y in ((title, 14, True, 255, 7), (artist, 12, False, 180, 27)):
             f.setPixelSize(size); f.setBold(bold); p.setFont(f); p.setPen(QColor(*fg, a))
             p.drawText(QRect(x, r.top() + y, w, 18), Qt.AlignmentFlag.AlignVCenter, p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, w))
@@ -255,7 +282,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         top = QHBoxLayout(); top.setSpacing(8)
         for color, tip, fn in (("#ff5f57", "Chiudi", self.close), ("#febc2e", "Minimizza", self.showMinimized), ("#28c840", "Massimizza", self._max)):
             b = self._button("", tip, fn); b.setFixedSize(13, 13); b.setStyleSheet(f"QPushButton{{background:{color};border:none;border-radius:6px;}}"); top.addWidget(b)
-        top.addStretch(); self.brand = QLabel("DracoWave"); top.addWidget(self.brand); top.addStretch(); top.addSpacing(55); lay.addLayout(top); lay.addSpacing(10)
+        top.addStretch(); self.brand = QLabel("DracoWave"); top.addWidget(self.brand); top.addStretch(); top.addSpacing(55); self.titlebar = QWidget(); self.titlebar.setLayout(top); top.setContentsMargins(0,0,0,0); lay.addWidget(self.titlebar); lay.addSpacing(10)
         self.stage = QStackedWidget(); self.stage.setMinimumHeight(196)
         cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel("Trascina qui\naudio o video"); self.cov.setFixedSize(COVER, COVER)
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
@@ -286,7 +313,14 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.pl_panel = PlaylistPanel(self, box, TrackDelegate, ALL_EXTS); self.pl_panel.setFixedWidth(PL_WIDTH); h.addWidget(self.pl_panel); h.addWidget(root, stretch=1)
         self.root_view = root; self.bar = BarView(self); self.bar.hide(); h.addWidget(self.bar, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
         self.bar.vs.setValue(self.vs.value()); self.bar.sl.installEventFilter(self); self.vs.valueChanged.connect(self.bar.vs.setValue)
-        self.setCentralWidget(box); self._apply_theme()
+        frame = QWidget()
+        outer = QVBoxLayout(frame)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(box)
+        self.setCentralWidget(frame)
+        self.navigation = Navigation(self, h, AUDIO_EXTS, VIDEO_EXTS)
+        self._apply_theme()
     def _rgba(self, alpha):
         r, g, b = self.th[3]; return f"rgba({r},{g},{b},{alpha})"
     def _theme_menu(self):
@@ -393,9 +427,23 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.lb.setVisible(not wheel)
         self._style_cover(); self.pl_panel.restyle()
         self.root_view.setVisible(skin != "barra"); self.bar.setVisible(skin == "barra"); self.bar.restyle()
+        self.navigation.apply()
         self._fit(); self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "navigation"):
+            self.navigation.resize()
+
     def _fit(self):
         skin, opened = self.th[1], not self.pl_panel.isHidden(); extra = PL_WIDTH if opened else 0
+        if self.navigation.enabled:
+            height = 780 if self.dial.wheel else 630
+            self.setMinimumSize(742, height)
+            if not self.isMaximized():
+                self.resize(1190, max(670, height))
+            self.navigation.resize()
+            return
         if skin == "barra": minw, width, height = 780, 820, (500 if opened else 180)
         else: minw, width, height = 400, 460, (752 if skin == "ghiera" else 640)
         self.setMinimumSize(minw + extra, height)
@@ -406,13 +454,20 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def paintEvent(self, e):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
-        wheel = self.th[1] == "ghiera"; rad = 0 if self.isMaximized() else (40 if wheel else 26)
+        wheel = self.th[1] == "ghiera"; rad = 0 if self.isMaximized() else 20 if self.navigation.enabled else (40 if wheel else 26)
         p.setBrush(QColor(*self.th[2])); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
         if wheel:
             top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8
             bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10
             left = self.stage.mapTo(self, self.stage.rect().topLeft()).x() - 14
             p.setBrush(QColor(self.th[4])); p.drawRoundedRect(left, top, self.stage.width() + 28, bottom - top, 18, 18)
+        if self.theme_mode in EXTENDED:
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QColor(self.th[5]))
+            p.drawRoundedRect(self.rect().adjusted(1, 1, -2, -2), rad, rad)
+            for widget in (self.navigation.rail, self.navigation.shelf, self.pl_panel):
+                if not widget.isHidden():
+                    p.fillRect(widget.mapTo(self, widget.rect().topRight()).x(), 42, 1, self.height()-58, QColor(*self.th[3], 40))
         p.end()
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and not self.isMaximized(): self.windowHandle().startSystemMove()
@@ -623,6 +678,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.bs.setToolTip("Casuale (attivo)" if self.shuf else "Casuale (off)")
         self._style_toggle(self.bs, self.bar.bs, self.shuf)
     def toggle_playlist(self):
+        if self.navigation.enabled:
+            self.navigation.open("playlist")
+            self.pl_panel.list.setFocus()
+            return
         pl = self.pl_panel; opening = pl.isHidden()
         pl.setVisible(opening); self._fit()
         if not opening: self.covers.scrolled()
@@ -697,6 +756,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             QMessageBox.warning(self, "Errore archivio playlist",
                                 f"Modifiche non salvate. Puoi esportare la playlist in JSON.\n{exc}")
         self.pl_panel.refresh_selector()
+        self._refresh_playlist()
 
     def toggle_rep(self):
         self.rep = not self.rep

@@ -21,7 +21,7 @@ def read(path):
 
 def theme(data):
     key = data.get("theme")
-    return key if isinstance(key, str) and key in THEMES else "vetro_scuro"
+    return key if isinstance(key, str) and key in THEMES else "draco_default"
 
 
 def save(path, key, value):

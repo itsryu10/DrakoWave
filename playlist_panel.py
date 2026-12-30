@@ -42,6 +42,7 @@ class PlaylistPanel(QWidget):
         x.setStyleSheet("QPushButton{background:rgba(255,255,255,28);color:rgba(255,255,255,210);border:none;border-radius:13px;}QPushButton:hover{background:rgba(255,255,255,55);}")
         x.clicked.connect(win.toggle_playlist); head.addWidget(x, alignment=Qt.AlignmentFlag.AlignTop); lay.addLayout(head)
         controls = QHBoxLayout()
+        self.head, self.controls = head, controls
         self.selector = QComboBox()
         self.selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.selector.activated.connect(self._select)
@@ -206,6 +207,8 @@ class PlaylistPanel(QWidget):
         return [(event.id, event.path) for event in self.lib.collections.history]
 
     def switch(self, view):
+        if view != "playlist":
+            self.proxy.extensions = None
         self.view = view
         for key, button in self.tabs.items():
             button.setChecked(key == view)
@@ -244,7 +247,7 @@ class PlaylistPanel(QWidget):
     def update_count(self, *_):
         count = self.proxy.rowCount()
         selected = len(self.list.selectionModel().selectedRows())
-        text = f"{count} di {len(self.tracks.rows)}" if self.proxy.words else str(count)
+        text = f"{count} di {len(self.tracks.rows)}" if self.proxy.words or self.proxy.extensions else str(count)
         if selected:
             text += f" · {selected} selez."
         self.count.setText("Importazione… Esc" if self.scan else text + (" brani" if not selected else ""))
@@ -253,7 +256,7 @@ class PlaylistPanel(QWidget):
         empty = {"playlist": "Trascina qui audio o video", "queue": "La coda è vuota",
                  "favorites": "Nessun preferito", "history": "Nessun ascolto" if self.lib.collections.enabled
                  else "Cronologia disattivata\nAttivala da Gestisci"}
-        self.empty.setText("Nessun risultato" if self.proxy.words else empty[self.view])
+        self.empty.setText("Nessun risultato" if self.proxy.words or self.proxy.extensions else empty[self.view])
         self.empty.setVisible(not count)
 
     def current(self, index):
@@ -285,6 +288,8 @@ class PlaylistPanel(QWidget):
         if previous:
             self._locations[previous] = (selection, scroll.value())
         self._last_view = dest
+        if hasattr(self.win, "navigation"):
+            self.win.navigation.sync()
         rows = self.rows()
         if self.tracks.replace(rows) or previous != dest:
             selection, offset = self._locations.get(dest, (set(), 0))
@@ -385,7 +390,11 @@ class PlaylistPanel(QWidget):
             self.win.queue.select(pos)
             self.win._play_current()
         else:
-            self.play_pairs(self.tracks.rows, pos)
+            if self.proxy.extensions:
+                self.play_pairs([(self.proxy.index(i, 0).data(IDENTITY), self.proxy.index(i, 0).data(PATH))
+                                 for i in range(self.proxy.rowCount())], index.row())
+            else:
+                self.play_pairs(self.tracks.rows, pos)
 
     def play_selected(self):
         self.play_pairs(self.selected())
@@ -505,7 +514,7 @@ class PlaylistPanel(QWidget):
             self.win.toggle_rep()
 
     def reorder(self, pairs, before):
-        if self.search.text() or self.view not in ("queue", "playlist"):
+        if self.proxy.extensions or self.search.text() or self.view not in ("queue", "playlist"):
             return
         rows = moved(self.tracks.rows, [uid for uid, _ in pairs], before)
         if rows == self.tracks.rows:
@@ -553,6 +562,14 @@ class PlaylistPanel(QWidget):
     def eventFilter(self, target, event):
         kind = event.type()
         if target is self.list.viewport():
+            if (kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton
+                    and self.win.navigation.enabled and target.width() >= 350
+                    and event.position().x() >= target.width() - 28):
+                index = self.list.indexAt(event.position().toPoint())
+                if index.isValid():
+                    path = index.data(PATH)
+                    self.favorite([path], path not in self.favorites)
+                    return True
             if kind == QEvent.Type.Resize:
                 self.empty.setGeometry(self.list.viewport().rect())
             return False
@@ -590,7 +607,7 @@ class PlaylistPanel(QWidget):
         if rows is not self.tracks.rows or self.destination() != source:
             event.ignore()
         elif dest == source:
-            if self.search.text() or before is None or self.view not in ("playlist", "queue"):
+            if self.proxy.extensions or self.search.text() or before is None or self.view not in ("playlist", "queue"):
                 event.ignore()
             else:
                 self.reorder(pairs, before)

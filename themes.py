@@ -11,9 +11,9 @@ THEMES = {
 }
 
 THEMES.update({
-    "draco_default": ("Draco Default", "vetro", (23, 18, 30, 246), (255, 246, 245), None, "#ff665b", "#240e16"),
+    "draco_default": ("Draco Default", "vetro", (8, 8, 18, 253), (255, 246, 245), None, "#9139ee", "#ffffff"),
     "ipod_classic": ("iPod Classic", "ghiera", (220, 223, 228, 255), (19, 30, 46), "#f6f9ff", "#1359a4", "#ffffff"),
     "ipod_nano": ("iPod Nano", "ghiera", (128, 12, 72, 255), (255, 249, 253), "#27142d", "#ff96c6", "#330722"),
-    "dark_neon": ("Dark Neon", "barra", (8, 15, 23, 249), (231, 255, 250), None, "#32f9c5", "#041d22"),
+    "dark_neon": ("Dark Neon", "vetro", (8, 15, 23, 249), (231, 255, 250), None, "#32f9c5", "#041d22"),
     "retro_wave": ("Retro Wave", "vetro", (43, 13, 69, 244), (255, 239, 249), None, "#ff83ce", "#300640"),
 })
