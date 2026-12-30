@@ -24,7 +24,11 @@ DracoWave brings playback, artwork and named playlists together in a PyQt6 inter
 
 ## Local candidate v0.2.0-beta RC1
 
-Use **LISTA** (Ctrl+L) to switch between the compact player and the library. **Musica** and **Video** filter the active playlist. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Press F for full screen and Esc to exit full screen.
+Use **LISTA** (Ctrl+L) to switch between the compact player and the library. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/dracowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Press F for full screen and Esc to exit full screen.
+
+Open **ⓘ** or press **Ctrl+I** in the main window for live technical information. The reported audio rate is measured at mpv’s output. The renderer target describes the application output. Subsequent mixing and the actual display signal require external verification. Leave passthrough disabled unless the receiver and link support the selected formats. With passthrough the receiver may control volume. Gapless output depends on format changes and decoder handoff. No sample rate is forced. Native DSD, bit-perfect output and Dolby Vision output are unverified.
+
+**Aspetto** includes nine reusable palettes for each skin. Select a palette, adjust shell, controls and transparency, then save a personal copy. Only personal combinations can be renamed or deleted.
 
 See [Arch and CachyOS testing](packaging/README.md). This branch is under development. **Impostazioni → Aggiornamenti** offers manual checks and optional checks at startup. **Stable** excludes prereleases. **Beta** includes both stable releases and prereleases. Checks contact GitHub and are off by default.
 
@@ -44,8 +48,8 @@ DracoWave recognizes the following file extensions when adding media. Playback d
 
 | Media | Recognized extensions |
 | --- | --- |
-| Audio | `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.opus`, `.aac`, `.wma` |
-| Video | `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`, `.wmv` |
+| Audio | `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.opus`, `.aac`, `.wma`, `.oga`, `.alac`, `.aif`, `.aiff`, `.aifc`, `.ape`, `.wv`, `.dsd`, `.dsf`, `.dff`, `.ac3`, `.eac3`, `.dts`, `.thd`, `.mka` |
+| Video | `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`, `.wmv`, `.flv`, `.mpeg`, `.mpg`, `.ts`, `.mts`, `.m2ts`, `.vob`, `.ogv` |
 
 ## Screenshots
 
@@ -220,7 +224,7 @@ Removing entries or deleting playlists leaves the original media on disk. A sing
 
 Use **Play / Pausa**, **Precedente** and **Successivo** to control playback. Drag the progress slider to seek and the volume slider to adjust sound. Toggle **Casuale** for shuffle or **Ripeti brano** to loop the current item.
 
-Open **Impostazioni → Aspetto** (Ctrl+,) to change skin and colors. The first launch imports legacy colors. **Ripristina questa skin** restores its defaults. Use **Libreria e copertine** to save folders and import them into the active list.
+Open **Impostazioni → Aspetto** (Ctrl+,) to change skin and colors. The first launch imports legacy colors. **Ripristina questa skin** restores its defaults. Use **Libreria e copertine** to save music folders and import audio into the active list.
 
 On supported desktops, use the tray menu for playback, **Mostra / Nascondi** to show or hide the window and **Esci** to quit. MPRIS exposes playback status, title and artist to desktop clients and supports basic transport controls.
 

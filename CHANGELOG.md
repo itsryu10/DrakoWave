@@ -2,6 +2,9 @@
 
 ## v0.2.0-beta RC1 (local candidate)
 
+- Top navigation replaces the sidebar. Music and video now have independent folder catalogs with stream inspection, search, refresh and cached video thumbnails.
+- Nine palettes across all skins, percentage transparency, rename and removal of personal combinations.
+- Live media diagnostics, chapter selection, additional local formats, optional passthrough, audio continuity settings, VA-API selection, synchronization and HDR tone-mapping controls.
 - Vetro, iPod Classic, iPod Nano and Barra support compact and expanded modes, live color and transparency controls, saved presets and migration of legacy colors.
 - The library retains playlist search, multi-selection, drag and drop, custom artwork, SQLite sessions, independent playback queue and resume. Favorites and history remain stored and hidden.
 - Music and video filters use ffprobe for ambiguous containers. Video uses a dedicated window with track selectors and full screen on the same libmpv session.
