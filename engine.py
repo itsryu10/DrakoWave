@@ -20,7 +20,7 @@ class PlaybackMixin:
         self.p = mpv.MPV(wid=str(int(self.vw.winId())), vo="gpu", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
         self.p.volume = 80
         from preferences import apply_engine
-        for key in ("audio_device", "normalize", "bass", "mid", "high", "replaygain", "hwdec", "video_aspect_override", "sub_visibility", "alang", "slang"):
+        for key in ("gapless_audio", "audio_spdif", "target_trc", "tone_mapping", "video_sync", "audio_device", "normalize", "bass", "mid", "high", "replaygain", "hwdec", "video_aspect_override", "sub_visibility", "alang", "slang"):
             if key in self.prefs:
                 try:
                     apply_engine(self.p, self.prefs, key)

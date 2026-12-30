@@ -1,4 +1,5 @@
 """Navigation for the extended layouts. The existing playlist panel owns edits."""
+from media_library import Catalog
 from PyQt6.QtCore import Qt, QSize, QPropertyAnimation
 from PyQt6.QtGui import QIcon, QPixmap, QColor, QPainter, QLinearGradient
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -18,38 +19,31 @@ class Columns(QLabel):
 
 
 class Navigation:
-    def __init__(self, win, layout, audio, video):
+    def __init__(self, win, layout):
         self.win = win
         self.panel = p = win.pl_panel
         self.enabled = False
         self.rail = QWidget()
         self.shelf = QWidget()
-        layout.insertWidget(0, self.rail)
-        layout.insertWidget(1, self.shelf)
+        win.centralWidget().layout().insertWidget(0, self.rail)
+        layout.insertWidget(0, self.shelf)
+        self.catalogs = {"Musica": Catalog(win, False), "Video": Catalog(win, True)}
+        for catalog in self.catalogs.values():
+            layout.insertWidget(1, catalog, 1)
         self.shelf.setFixedWidth(246)
-        nav = QVBoxLayout(self.rail)
-        nav.setContentsMargins(10, 26, 10, 20)
-        nav.setSpacing(4)
+        nav = QHBoxLayout(self.rail)
+        nav.setContentsMargins(12, 0, 12, 4)
+        nav.setSpacing(6)
         self.links = {}
-        for icon, label, view, types in (
-                ("⌂", "Home", "playlist", None), ("♫", "Playlist", "playlist", None),
-                ("♪", "Musica", "playlist", audio), ("▷", "Video", "playlist", video),
-                ):
+        for icon, label in (("⌂", "Home"), ("♫", "Playlist"), ("♪", "Musica"), ("▷", "Video")):
             b = QPushButton()
             b.setCheckable(True)
             b.setToolTip(label)
-            b.clicked.connect(lambda _, v=view, t=types, name=label: self.open(v, t, name))
+            b.clicked.connect(lambda _, name=label: self.open(name))
             self.links[label] = (b, icon)
             nav.addWidget(b)
         nav.addStretch()
-        self.logo = QLabel()
-        self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.logo.setPixmap(win.windowIcon().pixmap(104, 104))
-        effect = QGraphicsOpacityEffect(self.logo)
-        effect.setOpacity(.34)
-        self.logo.setGraphicsEffect(effect)
-        nav.addWidget(self.logo)
-        nav.addStretch()
+        nav.addWidget(win._button("ⓘ", "Diagnostica (Ctrl+I)", win.diagnostics.show))
         settings = win._button("", "Impostazioni", win._theme_menu)
         self.links["Impostazioni"] = (settings, "⚙")
         nav.addWidget(settings)
@@ -98,10 +92,14 @@ class Navigation:
             else:
                 p.play_results()
 
-    def open(self, view, types=None, name="Playlist"):
+    def open(self, name):
         self.active = name
-        self.panel.proxy.extensions = types
-        self.panel.switch(view)
+        self.resize()
+        if name in self.catalogs:
+            self.catalogs[name].scan()
+            return
+        self.panel.proxy.extensions = None
+        self.panel.switch("playlist")
         self.animation.start()
         if name == "Home":
             self.search.clear()
@@ -122,13 +120,8 @@ class Navigation:
         if not self.enabled:
             return
         p = self.panel
-        if p.view != "playlist":
-            p.title.setToolTip("")
-            self.active = dict(queue="Coda", favorites="Preferiti", history="Recenti")[p.view]
-        elif not p.proxy.extensions and self.active != "Home":
-            self.active = "Playlist"
-        for label, (button, _) in self.links.items():
-            button.setChecked(label == self.active)
+        if self.active in self.catalogs:
+            return
         scroll = self.lists.verticalScrollBar()
         offset = scroll.value()
         self.lists.clear()
@@ -167,11 +160,20 @@ class Navigation:
     def resize(self):
         if not self.enabled:
             return
-        wide = self.win.width() >= 1090
-        self.rail.setFixedWidth(150 if wide else 64)
-        self.logo.setVisible(wide)
         for label, (button, icon) in self.links.items():
-            button.setText(f"{icon}   {label}" if wide else icon)
+            button.setText(f"{icon}   {label}")
+            button.setChecked(label == self.active)
+        browsing = self.active in self.catalogs
+        video = self.active == "Video"
+        self.win.root_view.setVisible(not video and self.win.theme_mode != "barra")
+        self.win.bar.setVisible(not video and self.win.theme_mode == "barra")
+        self.win.update()
+        for label, catalog in self.catalogs.items():
+            catalog.setVisible(label == self.active)
+        self.panel.setVisible(not browsing)
+        if browsing:
+            self.shelf.hide()
+            return
         shelf = self.win.width() >= 968
         self.shelf.setVisible(shelf)
         self.panel.selector.setVisible(not shelf)
@@ -181,10 +183,12 @@ class Navigation:
         w, p = self.win, self.panel
         enabled = w.expanded
         changed = enabled != self.enabled
-        p.setVisible(enabled)
+        for catalog in self.catalogs.values():
+            catalog.hide()
+        p.setVisible(enabled and self.active not in self.catalogs)
         self.enabled = enabled
         self.rail.setVisible(enabled)
-        self.shelf.setVisible(enabled)
+        self.shelf.setVisible(enabled and self.active not in self.catalogs)
         self.play.setVisible(enabled)
         self.columns.setVisible(enabled)
         for button in (*p.tabs.values(), p.close_btn, p.selector):
@@ -206,7 +210,6 @@ class Navigation:
             p.selector.setStyleSheet("")
             return
         p.head.insertWidget(4, p.manage)
-        p.show()
         accent, on = w.th[5:]
         fg = w._rgba(255)
         faint = w._rgba(24)
@@ -222,7 +225,7 @@ class Navigation:
             QListWidget {{background:transparent;border:none;outline:none}}
             QListWidget::item {{padding:7px;border-radius:7px;border:1px solid transparent}}
         """
-        for widget in (self.rail, self.shelf):
+        for widget in (self.rail, self.shelf, *self.catalogs.values()):
             widget.setStyleSheet(css)
         self.play.setStyleSheet(f"background:{accent};color:{on};border-radius:18px")
         p.manage.setStyleSheet(f"QPushButton{{color:{fg};background:{faint};border-radius:7px;padding:7px 16px 7px 7px}}")
@@ -235,7 +238,7 @@ class Navigation:
         for label in (w.lt, w.la, w.lb):
             label.setMinimumWidth(0)
         self.resize()
-        if changed:
+        if changed and self.active not in self.catalogs:
             p.refresh()
 
 

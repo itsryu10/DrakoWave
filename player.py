@@ -19,8 +19,7 @@ from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QApplication, QMainWindow, Q
 from PyQt6.QtWidgets import QInputDialog, QMessageBox
 from library_store import SQLiteLibrary
 import mpv
-AUDIO_EXTS = {".mp3", ".flac", ".wav", ".ogg", ".m4a", ".opus", ".aac", ".wma"}
-VIDEO_EXTS = {".mp4", ".mkv", ".avi", ".webm", ".mov", ".m4v", ".wmv"}
+from media_kind import AUDIO_EXTS, VIDEO_EXTS
 ALL_EXTS = AUDIO_EXTS | VIDEO_EXTS
 def fmt(sec):
     if sec is None or sec < 0: return "0:00"
@@ -341,14 +340,21 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.bar.bpl.setFixedWidth(54)
         self.bar.btheme.setText("⚙")
         self.setCentralWidget(frame)
+        from diagnostics import Diagnostics
+        self.diagnostics = Diagnostics(self)
+        QShortcut(QKeySequence("Ctrl+I"), self).activated.connect(self.diagnostics.show)
         self.video = VideoWindow(self, fmt)
-        self.navigation = Navigation(self, h, AUDIO_EXTS, VIDEO_EXTS)
+        self.navigation = Navigation(self, h)
         self._apply_theme()
     def _rgba(self, alpha):
         r, g, b = self.th[3]; return f"rgba({r},{g},{b},{alpha})"
-    def _theme_menu(self):
+    def _theme_menu(self, *, section=None):
         from preferences import Preferences
         dialog = Preferences(self, SETTINGS_PATH)
+        if section:
+            for i in range(dialog.sections.count()):
+                if dialog.sections.item(i).text() == section:
+                    dialog.sections.setCurrentRow(i)
         dialog.exec()
         dialog.deleteLater()
 
@@ -477,7 +483,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
         wheel = self.th[1] == "ghiera"; rad = 0 if self.isMaximized() else 20 if self.navigation.enabled else (40 if wheel else 26)
         p.setBrush(surface(self)); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
-        if wheel:
+        if wheel and not self.root_view.isHidden():
             top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8
             bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10
             left = self.stage.mapTo(self, self.stage.rect().topLeft()).x() - 14
@@ -486,7 +492,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QColor(self.th[5]))
             p.drawRoundedRect(self.rect().adjusted(1, 1, -2, -2), rad, rad)
-            for widget in (self.navigation.rail, self.navigation.shelf, self.pl_panel):
+            for widget in (self.navigation.shelf, self.pl_panel):
                 if not widget.isHidden():
                     p.fillRect(widget.mapTo(self, widget.rect().topRight()).x(), 42, 1, self.height()-58, QColor(*self.th[3], 40))
         p.end()
@@ -707,7 +713,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         save_setting("expanded", self.expanded)
         self._apply_theme()
         if self.expanded:
-            self.pl_panel.list.setFocus()
+            self.navigation.catalogs.get(self.navigation.active, self.pl_panel).list.setFocus()
         else:
             self.covers.scrolled()
 
@@ -877,7 +883,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.video.hide()
         if QApplication.platformName() == "xcb" and not self.isMaximized():
             save_setting("position", [self.x(), self.y()])
+        for catalog in self.navigation.catalogs.values():
+            catalog.token.set()
         self._closing = True
+        self.diagnostics.hide()
         self.pl_panel.tracks.cancel.set()
         if self.pl_panel.scan:
             self.pl_panel.scan.set()

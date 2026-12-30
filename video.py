@@ -23,6 +23,10 @@ class VideoWindow(QWidget):
         self.play = win._button("▶", "Play / Pausa", win.toggle)
         self.time = QLabel()
         self.audio, self.subs = QComboBox(), QComboBox()
+        self.chapters = QComboBox()
+        self.chapters.setMaximumWidth(145)
+        self.chapters.setToolTip("Capitoli")
+        self.chapters.activated.connect(lambda i: setattr(win.p, "chapter", i))
         for box, prop, name in ((self.audio, "aid", "Audio"), (self.subs, "sid", "Sottotitoli")):
             box.setAccessibleName(name)
             box.setToolTip(name)
@@ -34,7 +38,8 @@ class VideoWindow(QWidget):
         volume.setMaximumWidth(140)
         volume.valueChanged.connect(win.vs.setValue)
         win.vs.valueChanged.connect(volume.setValue)
-        for widget in (self.play, self.time, self.audio, self.subs, QLabel("Volume"), volume,
+        for widget in (self.play, self.time, self.audio, self.subs, self.chapters, QLabel("Volume"), volume,
+                       win._button("ⓘ", "Diagnostica", win.diagnostics.show),
                        win._button("⛶", "Schermo intero (F)", self.full)):
             row.addWidget(widget)
         for key, fn in (("F", self.full), ("Esc", self.showNormal), ("Space", win.toggle)):
@@ -72,11 +77,17 @@ class VideoWindow(QWidget):
                     box.addItem(f'{t["id"]} · {t.get("lang", "")} {t.get("title", kind)}', t["id"])
                     if t.get("selected"):
                         box.setCurrentIndex(box.count()-1)
+        self.chapters.clear()
+        for i, chapter in enumerate(self.win.p.chapter_list or []):
+            self.chapters.addItem(chapter.get("title") or f"Capitolo {i+1}")
+        self.chapters.setVisible(self.chapters.count() > 0)
         self.setWindowTitle("DracoWave · " + self.win.lt.text())
         self.show()
 
     def sync(self, pos, duration):
         if self.isVisible():
+            if self.chapters.count() and not self.chapters.view().isVisible():
+                self.chapters.setCurrentIndex(int(self.win.p.chapter or 0))
             self.play.setText(self.win.bplay.text())
             self.time.setText(f"{self.fmt(pos)} / {self.fmt(duration)}")
             if not self.seek.isSliderDown():

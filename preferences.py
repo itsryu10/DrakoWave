@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QStackedWidget, QHBoxLayout, 
     QPushButton, QCheckBox, QComboBox, QSlider, QLabel, QColorDialog, QInputDialog,
     QFileDialog, QLineEdit, QMessageBox, QSpinBox)
 import settings
-from themes import THEMES
+from themes import THEMES, PRESETS
 
 
 def apply_engine(p, prefs, key):
@@ -30,7 +30,7 @@ class Preferences(QDialog):
         layout.addLayout(body)
         self.tabs = QStackedWidget()
         self.sections = QListWidget()
-        self.sections.setFixedWidth(198)
+        self.sections.setFixedWidth(212)
         self.sections.currentRowChanged.connect(self.tabs.setCurrentIndex)
         body.addWidget(self.sections)
         body.addWidget(self.tabs, 1)
@@ -53,8 +53,15 @@ class Preferences(QDialog):
             self.form.addRow(label, spin)
         self.check("Normalizzazione dinamica", "normalize", engine=True)
         self.choice("ReplayGain", "replaygain", {"Disattivato": "no", "Brano": "track", "Album": "album"})
+        self.choice("Continuità audio", "gapless_audio", {"Adattiva": "weak", "Mantieni uscita": "yes", "Disattivata": "no"})
+        self.choice("Passthrough", "audio_spdif", {"Disattivato": "", "AC-3 / DTS": "ac3,dts",
+                    "HDMI · Dolby e DTS HD": "ac3,eac3,truehd,dts,dts-hd"})
+        self.form.addRow(QLabel("Solo con ricevitore compatibile. Può escludere volume ed effetti."))
         self.page("Video")
-        self.choice("Accelerazione hardware", "hwdec", {"Automatica": "auto-safe", "Disattivata": "no"})
+        self.choice("Accelerazione hardware", "hwdec", {"Automatica": "auto-safe", "VA-API con copia": "vaapi-copy", "Disattivata": "no"})
+        self.choice("Curva di uscita", "target_trc", {"Automatica": "auto", "SDR · BT.1886": "bt.1886"})
+        self.choice("Tone mapping", "tone_mapping", {"Automatico": "auto", "BT.2390": "bt.2390", "Reinhard": "reinhard"})
+        self.choice("Sincronizzazione", "video_sync", {"Audio": "audio", "Schermo · salta fotogrammi": "display-vdrop"})
         self.choice("Proporzioni", "video_aspect_override", {"Originali": "-1", "16∶9": "16:9", "4∶3": "4:3"})
         self.check("Mostra sottotitoli", "sub_visibility", True, True)
         for label, key in (("Audio", "alang"), ("Sottotitoli", "slang")):
@@ -84,13 +91,30 @@ class Preferences(QDialog):
         self.fade.setRange(0, 80)
         self.fade.sliderReleased.connect(lambda: self.set("appearance", self.w.appearance))
         self.fade.valueChanged.connect(lambda v: self.edit("alpha", 255-v))
-        self.form.addRow("Trasparenza", self.fade)
+        fade_row = QHBoxLayout()
+        fade_row.addWidget(self.fade)
+        self.percent = QLabel()
+        fade_row.addWidget(self.percent)
+        self.form.addRow("Trasparenza", fade_row)
         self.saved = QComboBox()
-        self.saved.addItems(self.data.get("presets", {}).keys())
+        for name in PRESETS:
+            self.saved.addItem(name, "factory")
+        for name in self.data.get("presets", {}):
+            self.saved.addItem(name, "personal")
         self.saved.setCurrentIndex(-1)
         self.saved.activated.connect(self.recall)
         self.form.addRow("Combinazioni", self.saved)
         self.button("Salva combinazione…", self.store)
+        actions = QHBoxLayout()
+        self.rename = QPushButton("Rinomina")
+        self.remove = QPushButton("Elimina")
+        self.restore = QPushButton("Ripristina preset")
+        for b, fn in ((self.rename, self.rename_saved), (self.remove, self.remove_saved), (self.restore, self.recall)):
+            actions.addWidget(b)
+            b.clicked.connect(fn)
+        self.form.addRow(actions)
+        self.saved.currentIndexChanged.connect(self.actions)
+        self.actions()
         self.button("Ripristina questa skin", self.reset)
         self.page("Libreria e copertine")
         self.folders = QComboBox()
@@ -100,12 +124,20 @@ class Preferences(QDialog):
         self.button("Rimuovi dall’elenco", self.remove_folder)
         self.button("Importa nella playlist attiva", self.load_folder)
         self.check("Cerca online con MusicBrainz e Cover Art Archive", "online_covers")
+        self.page("Libreria video")
+        self.video_folders = QComboBox()
+        self.video_folders.addItems(self.data.get("video_folders", []))
+        self.form.addRow("Cartelle video", self.video_folders)
+        self.button("Aggiungi cartella video…", lambda: self.add_folder(True))
+        self.button("Rimuovi dall’elenco", lambda: self.remove_folder(True))
+        self.button("Scansiona e aggiorna Video", self.scan_video)
+        self.form.addRow(QLabel("La scansione include le sottocartelle. I file restano sul disco."))
         self.page("Generali")
         self.check("Icona nell’area di notifica", "tray", True)
         self.check("Notifica il brano tramite l’icona", "notifications")
         self.controls["tray"].setEnabled(bool(getattr(win, "tray", None)))
         self.dependent("tray", "notifications")
-        self.form.addRow(QLabel("Ctrl+L   Lista     Ctrl+F   Cerca     Ctrl+,   Impostazioni\n"
+        self.form.addRow(QLabel("Ctrl+I   Diagnostica\nCtrl+L   Lista     Ctrl+F   Cerca     Ctrl+,   Impostazioni\n"
                                 "Invio   Riproduci     Canc   Rimuovi\nVideo     F   Schermo intero     Spazio   Play / pausa"))
         self.page("Aggiornamenti")
         self.form.addRow("Versione installata", QLabel("v0.2.0-beta RC1"))
@@ -192,6 +224,7 @@ class Preferences(QDialog):
         self.fade.blockSignals(True)
         self.fade.setValue(255-shell.alpha())
         self.fade.blockSignals(False)
+        self.percent.setText(f"{100*self.fade.value()/255:.1f} %")
         self.setStyleSheet(f"QWidget{{background:{shell.name()};color:{w._rgba(255)}}}"
                            "QPushButton,QComboBox,QLineEdit,QSpinBox,QListWidget::item{padding:9px;border-radius:6px;"
                            f"border:1px solid {w._rgba(80)}}}"
@@ -230,39 +263,95 @@ class Preferences(QDialog):
         self.w.appearance.pop(self.w.theme_mode, None)
         self.apply()
 
+    def actions(self):
+        personal = self.saved.currentData() == "personal"
+        self.rename.setEnabled(personal)
+        self.remove.setEnabled(personal)
+        self.restore.setEnabled(self.saved.currentData() == "factory")
+
     def store(self):
-        name, ok = QInputDialog.getText(self, "Combinazione", "Nome", text=self.saved.currentText())
+        initial = self.saved.currentText() if self.rename.isEnabled() else ""
+        name, ok = QInputDialog.getText(self, "Combinazione", "Nome", text=initial)
         name = name.strip()
-        if ok and name:
-            presets = self.data.setdefault("presets", {})
-            if name not in presets:
-                self.saved.addItem(name)
-            presets[name] = [self.w.theme_mode, self.options.copy()]
-            self.set("presets", presets)
-            self.saved.setCurrentText(name)
+        if not ok or not name:
+            return
+        presets = self.data.setdefault("presets", {})
+        if name in PRESETS:
+            QMessageBox.warning(self, "Nome riservato", "Scegli un nome personale.")
+            return
+        if name in presets and name != initial:
+            if QMessageBox.question(self, "Sovrascrivi", name + "?") != QMessageBox.StandardButton.Yes:
+                return
+        if name not in presets:
+            self.saved.addItem(name, "personal")
+        presets[name] = [self.w.theme_mode, self.options.copy()]
+        self.set("presets", presets)
+        self.saved.setCurrentText(name)
+
+    def rename_saved(self):
+        old = self.saved.currentText()
+        name, ok = QInputDialog.getText(self, "Rinomina", "Nuovo nome", text=old)
+        name = name.strip()
+        if not ok or not name or old == name:
+            return
+        presets = self.data["presets"]
+        if name in PRESETS or name in presets:
+            QMessageBox.warning(self, "Nome in uso", "Scegli un altro nome.")
+            return
+        presets[name] = presets.pop(old)
+        self.saved.setItemText(self.saved.currentIndex(), name)
+        self.set("presets", presets)
+
+    def remove_saved(self):
+        name = self.saved.currentText()
+        if QMessageBox.question(self, "Elimina combinazione", name + "?") == QMessageBox.StandardButton.Yes:
+            del self.data["presets"][name]
+            self.set("presets", self.data["presets"])
+            self.saved.removeItem(self.saved.currentIndex())
+            self.saved.setCurrentIndex(-1)
 
     def recall(self):
-        key, options = self.data["presets"][self.saved.currentText()]
+        name = self.saved.currentText()
+        if self.saved.currentData() == "factory":
+            shell, accent = PRESETS[name]
+            key = self.w.theme_mode
+            options = dict(shell=shell, accent=accent, alpha=THEMES[key][2][3])
+        else:
+            key, options = self.data["presets"][name]
         self.w.appearance[key] = options.copy()
         self.set("appearance", self.w.appearance)
         self.change(key)
 
-    def add_folder(self):
+    def add_folder(self, video=False):
+        box = self.video_folders if video else self.folders
         folder = QFileDialog.getExistingDirectory(self)
-        if folder and self.folders.findText(folder) < 0:
-            self.folders.addItem(folder)
-            self.folders.setCurrentText(folder)
-            self.save_folders()
+        if folder and box.findText(folder) < 0:
+            box.addItem(folder)
+            box.setCurrentText(folder)
+            self.save_folders(video, box)
 
-    def remove_folder(self):
-        self.folders.removeItem(self.folders.currentIndex())
-        self.save_folders()
+    def remove_folder(self, video=False):
+        box = self.video_folders if video else self.folders
+        box.removeItem(box.currentIndex())
+        self.save_folders(video, box)
 
-    def save_folders(self):
-        self.set("folders", [self.folders.itemText(i) for i in range(self.folders.count())])
+    def save_folders(self, video, box):
+        self.set("video_folders" if video else "folders", [box.itemText(i) for i in range(box.count())])
+        nav = self.w.navigation
+        label = "Video" if video else "Musica"
+        if nav.active == label:
+            nav.catalogs[label].scan()
+
+    def scan_video(self):
+        if not self.w.expanded:
+            self.w.toggle_playlist()
+        nav = self.w.navigation
+        nav.catalogs["Video"].snapshot = None
+        nav.open("Video")
+        self.accept()
 
     def load_folder(self):
         if self.folders.currentText():
             p = self.w.pl_panel
-            p.import_files([self.folders.currentText()], ("playlist", p.lib.active), None)
+            p.import_files([self.folders.currentText()], ("playlist", p.lib.active), None, audio_only=True)
             self.accept()

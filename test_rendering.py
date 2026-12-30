@@ -134,10 +134,14 @@ class RenderingTests(unittest.TestCase):
         from PyQt6.QtCore import QThreadPool
         QThreadPool.globalInstance().waitForDone(3000)
         self.app.processEvents()
-        self.assertEqual(p.proxy.rowCount(), 1)
-        self.assertEqual(p.proxy.index(0, 0).data(), "due")
+        self.assertTrue(p.isHidden())
+        self.assertTrue(nav.shelf.isHidden())
+        self.assertFalse(p.manage.isVisible())
+        self.assertTrue(nav.catalogs["Video"].isVisible())
+        self.assertEqual(nav.catalogs["Video"].list.count(), 0)
         nav.links["Musica"][0].click()
-        self.assertEqual(p.proxy.rowCount(), 2)
+        self.assertTrue(nav.catalogs["Musica"].isVisible())
+        self.assertTrue(nav.catalogs["Video"].isHidden())
         self.assertEqual(set(nav.links), {"Home", "Playlist", "Musica", "Video", "Impostazioni"})
         nav.links["Playlist"][0].click()
         self.assertEqual(p.proxy.rowCount(), 3)
@@ -208,18 +212,48 @@ class RenderingTests(unittest.TestCase):
     def test_probe_filter_ignores_attached_art(self):
         from PyQt6.QtCore import QThreadPool
         w = self.win
-        w.library.append(["art.mp4", "movie.m4a"])
-        w.playlist_changed()
-        with patch("playlist_models.video_stream", side_effect=lambda path: path == "movie.m4a"):
-            w.navigation.links["Video"][0].click()
-            QThreadPool.globalInstance().waitForDone(3000)
-            self.app.processEvents()
-        proxy = w.pl_panel.proxy
-        self.assertEqual(proxy.rowCount(), 1)
-        self.assertEqual(proxy.index(0, 0).data(), "movie")
-        w.navigation.links["Musica"][0].click()
-        self.assertEqual(proxy.rowCount(), 1)
-        self.assertEqual(proxy.index(0, 0).data(), "art")
+        folder = player.SETTINGS_PATH.parent / "media"
+        folder.mkdir()
+        for name in ("art.mp4", "movie.m4a", "empty.ts"):
+            (folder / name).touch()
+        w.prefs.update(folders=[str(folder)], video_folders=[str(folder)])
+        def inspect(path):
+            if path.endswith("empty.ts"):
+                return {}
+            return {"video": {"index": 1}} if path.endswith(".m4a") else {"audio": {}}
+        with patch("media_library.inspect_file", side_effect=inspect), patch("media_library.preview", return_value=b""):
+            for name, title in (("Video", "movie"), ("Musica", "art")):
+                w.navigation.links[name][0].click()
+                QThreadPool.globalInstance().waitForDone(3000)
+                self.app.processEvents()
+                catalog = w.navigation.catalogs[name]
+                self.assertEqual(catalog.list.count(), 1)
+                self.assertEqual(catalog.list.item(0).text().splitlines()[0], title)
+        self.assertFalse(w.playlist)
+
+    def test_factory_and_personal_colors(self):
+        from themes import PRESETS
+        from preferences import Preferences
+        w = self.win
+        d = Preferences(w, player.SETTINGS_PATH)
+        self.assertEqual(d.saved.count(), 9)
+        for key in player.THEMES:
+            d.change(key)
+            for i, (name, (shell, accent)) in enumerate(PRESETS.items()):
+                d.saved.setCurrentIndex(i)
+                d.recall()
+                self.assertEqual(w.theme_mode, key)
+                self.assertEqual(player.QColor(*w.th[2]).name(), shell)
+                self.assertEqual(w.th[5], accent)
+                self.assertFalse(d.remove.isEnabled())
+        with patch("preferences.QInputDialog.getText", side_effect=[("A", True), ("B", True)]):
+            d.store()
+            d.rename_saved()
+        self.assertIn("B", w.prefs["presets"])
+        with patch("preferences.QMessageBox.question", return_value=player.QMessageBox.StandardButton.Yes):
+            d.remove_saved()
+        self.assertEqual(w.prefs["presets"], {})
+        self.assertEqual(d.saved.count(), 9)
 
     def test_settings_controls_and_restart(self):
         from preferences import Preferences
@@ -286,3 +320,42 @@ class RenderingTests(unittest.TestCase):
                 d.download()
                 confirm.assert_called_once()
             fetch.assert_not_called()
+
+    def test_video_folders_restart_and_scanning(self):
+        from preferences import Preferences
+        from PyQt6.QtCore import QThreadPool
+        w = self.win
+        d = Preferences(w, player.SETTINGS_PATH)
+        folder = player.SETTINGS_PATH.parent / "films"
+        folder.mkdir()
+        (folder / "test.mkv").touch()
+        with patch("preferences.QFileDialog.getExistingDirectory", return_value=str(folder)):
+            d.add_folder(True)
+        with patch("media_library.inspect_file", return_value={"video": {"index": 0}}), patch("media_library.preview", return_value=b""):
+            d.scan_video()
+            QThreadPool.globalInstance().waitForDone(3000)
+            self.app.processEvents()
+            self.assertTrue(w.root_view.isHidden())
+            self.assertTrue(w.bar.isHidden())
+            self.assertTrue(w.pl_panel.isHidden())
+            self.assertEqual(w.navigation.catalogs["Video"].list.count(), 1)
+        w.close()
+        other = player.MediaPlayer()
+        self.addCleanup(other.close)
+        self.assertEqual(other.prefs["video_folders"], [str(folder)])
+        self.assertFalse(other.prefs.get("folders"))
+        d2 = Preferences(other, player.SETTINGS_PATH)
+        d2.remove_folder(True)
+        self.assertTrue((folder / "test.mkv").exists())
+        self.assertEqual(other.prefs["video_folders"], [])
+
+    def test_technical_metadata_labels(self):
+        from diagnostics import hdr
+        self.assertEqual(hdr({}), "n/d")
+        self.assertEqual(hdr({"color_transfer": "arib-std-b67"}), "HLG")
+        source = {"color_transfer": "smpte2084", "side_data_list": [
+            {"dv_profile": 8, "dv_bl_signal_compatibility_id": 1},
+            {"side_data_type": "HDR Dynamic Metadata SMPTE2094-40"}]}
+        self.assertIn("profilo 8", hdr(source))
+        self.assertIn("HDR10+", hdr(source))
+        self.assertIn("PQ", hdr(source))

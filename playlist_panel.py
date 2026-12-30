@@ -217,10 +217,12 @@ class PlaylistPanel(QWidget):
         self.refresh()
 
     def focus_search(self):
-        if self.isHidden():
+        if not self.win.expanded:
             self.win.toggle_playlist()
-        self.search.setFocus()
-        self.search.selectAll()
+        nav = self.win.navigation
+        field = nav.catalogs.get(nav.active, self).search
+        field.setFocus()
+        field.selectAll()
 
     def escape(self):
         if self.search.text():
@@ -601,7 +603,7 @@ class PlaylistPanel(QWidget):
         else:
             self.copy_to(dest, pairs, before)
 
-    def import_files(self, paths, dest, before):
+    def import_files(self, paths, dest, before, *, audio_only=False):
         if self.scan:
             self.scan.set()
         self.scan = token = Event()
@@ -612,9 +614,11 @@ class PlaylistPanel(QWidget):
             files = []
             skipped = 0
 
+            from media_kind import video_stream
             def visit(path):
                 nonlocal skipped
-                if path.suffix.lower() in extensions and path.is_file():
+                if (path.suffix.lower() in extensions and path.is_file()
+                        and (not audio_only or video_stream(str(path)) is False)):
                     files.append(("", str(path)))
                 else:
                     skipped += 1

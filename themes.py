@@ -44,3 +44,15 @@ def palette(key, options):
     fg = QColor(ink(shell)).getRgb()[:3]
     screen = ("#171923" if fg[0] else "#fafbff") if default[4] else None
     return (*default[:2], shell.getRgb(), fg, screen, accent.name(), ink(accent))
+
+PRESETS = {
+    "Classic Silver": ("#dcdfe4", "#34373d"),
+    "Midnight Black": ("#202126", "#9399a8"),
+    "Draco Purple": ("#302044", "#7500ff"),
+    "Ice Blue": ("#d1e8f4", "#2488db"),
+    "Ruby Red": ("#601d29", "#ef4b55"),
+    "Rose Gold": ("#e4b7ae", "#a96575"),
+    "Emerald": ("#163d34", "#39cf98"),
+    "Pure White": ("#f4f4f4", "#343434"),
+    "Sunset": ("#693c50", "#ffa45b"),
+}

@@ -1,0 +1,131 @@
+"""Read-only live mpv telemetry. Renderer target is not a display measurement."""
+from PyQt6.QtCore import QTimer, QThreadPool, pyqtSignal
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QPlainTextEdit
+from media_kind import technical_info
+
+
+def hdr(stream):
+    side = stream.get("side_data_list", [])
+    labels = [str(x.get("side_data_type", "")) for x in side]
+    transfer = stream.get("color_transfer")
+    modes = []
+    for entry in side:
+        if "dv_profile" in entry:
+            modes.append(f'Dolby Vision profilo {entry["dv_profile"]} · compatibilità BL {entry.get("dv_bl_signal_compatibility_id", "n/d")}')
+    if any("2094-40" in label or "HDR10+" in label for label in labels):
+        modes.append("HDR10+")
+    if transfer == "smpte2084":
+        modes.append("PQ" + (" · metadati statici HDR10" if any("Mastering display" in label for label in labels) else ""))
+    elif transfer == "arib-std-b67":
+        modes.append("HLG")
+    return " / ".join(modes) or transfer or "n/d"
+
+
+def describe(p, info):
+    def get(key):
+        try:
+            return getattr(p, key)
+        except Exception:
+            return None
+
+    def show(*values):
+        return " · ".join("n/d" if x is None else str(x) for x in values)
+
+    def params(name):
+        data = get(name)
+        return data if isinstance(data, dict) else {}
+
+    video = info.get("video", {})
+    audio = info.get("audio", {})
+    v = params("video_params")
+    target = params("video_target_params")
+    a = params("audio_params")
+    out = params("audio_out_params")
+    lines = ["Contenitore   " + show(info.get("format_name") or get("file_format"))]
+    if v or video:
+        hw = get("hwdec_current")
+        transfer = v.get("gamma")
+        destination = target.get("gamma")
+        mode = "n/d"
+        if transfer and destination:
+            mode = f"{transfer} → {destination}"
+            if transfer in ("pq", "hlg") and destination in ("bt.1886", "srgb", "gamma2.2"):
+                mode += " · HDR → SDR"
+        lines += ["", "VIDEO", "Codec / dimensioni / FPS   " + show(get("video_format"), get("width"), get("height"), get("container_fps")),
+                  "Pixel / bit / primarie / matrice   " + show(video.get("pix_fmt") or v.get("pixelformat"), video.get("depth") or video.get("bits_per_raw_sample") or v.get("plane-depth"), v.get("primaries"), v.get("colormatrix")),
+                  "Segnale sorgente   " + hdr(video),
+                  "Renderer   " + mode, "Tone mapping configurato   " + show(get("tone_mapping")),
+                  "Decodifica   " + show("software" if hw == "no" else hw),
+                  "Persi (decoder / uscita)   " + show(get("decoder_frame_drop_count"), get("frame_drop_count")),
+                  "Scarto A/V (s)   " + show(get("avsync"))]
+    if a or audio:
+        src, dst = a.get("samplerate"), out.get("samplerate")
+        rate = "n/d" if not src or not dst else ("sì" if src != dst else "stessa frequenza")
+        tracks = get("track_list") or []
+        selected = next((t for t in tracks if t.get("type") == "audio" and t.get("selected")), {})
+        first = selected.get("ff-index") == audio.get("index")
+        bits = audio.get("bits_per_raw_sample") or audio.get("bits_per_sample") if first else None
+        lines += ["", "AUDIO", "Codec / bit sorgente   " + show(get("audio_codec_name"), bits or None),
+                  "Decodificato (canali / Hz / formato)   " + show(a.get("channels"), src, a.get("format")),
+                  "Uscita mpv (canali / Hz / formato)   " + show(out.get("channels"), dst, out.get("format")),
+                  "Cambio frequenza in mpv   " + rate,
+                  "Backend / dispositivo selezionato   " + show(get("current_ao"), get("audio_device"))]
+        if str(get("audio_codec_name")).startswith("dsd") and out.get("format"):
+            lines.append("DSD decodificato in PCM · uscita DSD nativa non verificata")
+    lines += ["", "Dati fino al renderer e all’uscita di mpv. Display, mixer e DAC non misurati."]
+    return "\n".join(lines)
+
+
+class Diagnostics(QDialog):
+    ready = pyqtSignal(object, object)
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.setWindowTitle("DracoWave · Diagnostica multimediale")
+        self.resize(760, 550)
+        self.body = QPlainTextEdit()
+        self.body.setReadOnly(True)
+        QVBoxLayout(self).addWidget(self.body)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.ready.connect(self.receive)
+        self.generation = None
+        self.info = {}
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
+        self.timer.start(1000)
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def receive(self, generation, info):
+        if generation == self.generation:
+            self.info = info
+
+    def refresh(self):
+        w = self.win
+        if w._closing or not w._loaded or not w.queue.current:
+            self.body.setPlainText("Nessuna riproduzione")
+            return
+        if self.generation != w._generation:
+            self.generation = generation = w._generation
+            path = w.queue.current.path
+            self.info = {}
+
+            def read():
+                try:
+                    self.ready.emit(generation, technical_info(path))
+                except RuntimeError:
+                    pass
+
+            QThreadPool.globalInstance().start(read)
+        text = describe(w.p, self.info)
+        if self.body.toPlainText() != text:
+            scroll = self.body.verticalScrollBar()
+            pos = scroll.value()
+            self.body.setPlainText(text)
+            scroll.setValue(pos)
