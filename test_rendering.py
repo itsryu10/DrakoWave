@@ -109,3 +109,15 @@ class RenderingTests(unittest.TestCase):
                 toggle()
                 self.assertEqual((main.styleSheet(), bar.styleSheet()), original)
                 self.assertEqual(w.size(), size)
+
+    def test_theme_resize(self):
+        self.assertEqual(len(player.THEMES), 14)
+        self.win.show()
+        for key in player.THEMES:
+            with self.subTest(key=key):
+                self.win._on_theme_changed(key)
+                for width, height in ((960, 720), (420, 560)):
+                    self.win.resize(width, height)
+                    self.app.processEvents()
+                    self.assertFalse(self.win.grab().isNull())
+                    self.assertEqual(self.win.th, player.THEMES[key])
