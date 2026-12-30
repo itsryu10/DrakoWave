@@ -125,11 +125,14 @@ class Navigation:
             return
         p = self.panel
         if p.view != "playlist":
+            p.title.setToolTip("")
             self.active = dict(queue="Coda", favorites="Preferiti", history="Recenti")[p.view]
         elif not p.proxy.extensions and self.active != "Home":
             self.active = "Playlist"
         for label, (button, _) in self.links.items():
             button.setChecked(label == self.active)
+        scroll = self.lists.verticalScrollBar()
+        offset = scroll.value()
         self.lists.clear()
         for row, (key, entry) in enumerate(p.lib.entries.items()):
             icon = p.selector.itemIcon(row)
@@ -161,6 +164,7 @@ class Navigation:
                 p.icon.setPixmap(icon.pixmap(48, 48))
                 p.icon.show()
         self.filter()
+        scroll.setValue(offset)
 
     def resize(self):
         if not self.enabled:
@@ -200,6 +204,7 @@ class Navigation:
         if not enabled:
             w.root_view.layout().insertWidget(0, w.titlebar)
             w.titlebar.layout().setContentsMargins(0, 0, 0, 0)
+            p.title.setToolTip("")
             p.controls.addWidget(p.manage)
             p.manage.setStyleSheet("")
             p.selector.setStyleSheet("")
@@ -242,3 +247,22 @@ class Navigation:
             label.setMinimumWidth(0)
         self.resize()
         p.refresh()
+
+
+def surface(win):
+    """Use a single backing surface, including the translucent window edge."""
+    base = QColor(*win.th[2])
+    if win.theme_mode not in EXTENDED:
+        return base
+    gradient = QLinearGradient(0, 0, 0, win.height())
+    top, bottom = {
+        "retro_wave": ("#652067", "#10092d"),
+        "dark_neon": ("#00303e", "#020c14"),
+        "draco_default": ("#1e1d36", "#0c0b1a"),
+        "ipod_classic": ("#fafafa", "#b8bec9"),
+        "ipod_nano": ("#c93eaa", "#81226e"),
+    }[win.theme_mode]
+    gradient.setColorAt(0, QColor(top))
+    gradient.setColorAt(.07, base)
+    gradient.setColorAt(1, QColor(bottom))
+    return gradient

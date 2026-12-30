@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.2.0-beta (in development)
+## v0.2.0-beta RC1 (local candidate)
+
+- Responsive Draco navigation, playlist search, media filters and inline favorites. Existing profiles retain their selected theme.
 
 - SQLite sessions, independent queue, resume, multi-selection, favorites, opt-in history and artwork overrides.
 - Separate playback and desktop integration modules, atomic preferences and faster large queue edits.

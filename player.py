@@ -1,4 +1,4 @@
-from draco import Navigation, EXTENDED
+from draco import Navigation, EXTENDED, surface
 from engine import PlaybackMixin
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
 import settings
@@ -426,6 +426,16 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.btheme.setText("Tema: " + name.replace("Vetro ", ""))
         self.lb.setVisible(not wheel)
         self._style_cover(); self.pl_panel.restyle()
+        if self.theme_mode in EXTENDED:
+            self.bs.setText("⤨")
+            self.br.setText("↻")
+            self.bo.setText("⊞")
+            self.bpl.setText("☷")
+        else:
+            self.bs.setText("🔀")
+            self.br.setText("🔁")
+            self.bo.setText("📂")
+            self.bpl.setText("☰")
         self.root_view.setVisible(skin != "barra"); self.bar.setVisible(skin == "barra"); self.bar.restyle()
         self.navigation.apply()
         self._fit(); self.update()
@@ -455,7 +465,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def paintEvent(self, e):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
         wheel = self.th[1] == "ghiera"; rad = 0 if self.isMaximized() else 20 if self.navigation.enabled else (40 if wheel else 26)
-        p.setBrush(QColor(*self.th[2])); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
+        p.setBrush(surface(self)); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
         if wheel:
             top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8
             bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10

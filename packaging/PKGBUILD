@@ -1,6 +1,6 @@
 # Internal build. Run packaging/build-arch.sh from the repository root.
 pkgname=dracowave
-pkgver=0.2.0beta
+pkgver=0.2.0beta.rc1
 pkgrel=1
 pkgdesc='DracoWave local media player (development build)'
 arch=(any)
