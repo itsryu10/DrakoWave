@@ -121,7 +121,7 @@ def read_track(filename, extensions, *, metadata_only=False):
     audio, tags = None, {}
     try:
         audio = MutagenFile(filename, easy=False)
-        tags = audio.tags or {}
+        tags = getattr(audio, "tags", None) or {}
 
         def tag(*keys):
             for key in keys:
@@ -137,7 +137,7 @@ def read_track(filename, extensions, *, metadata_only=False):
         artist = tag("TPE1", "artist", "©ART", "Author")
         track.artist = artist or UNKNOWN
         track.album = tag("TALB", "album", "©alb", "WM/AlbumTitle")
-        track.seconds = getattr(audio.info, "length", 0)
+        track.seconds = getattr(getattr(audio, "info", None), "length", 0)
         query = (tag("TPE2", "albumartist", "aART") or artist, track.album)
         if all(s and len(s) <= 160 and s.isprintable() and not re.search(r"[/\\:]", s) for s in query):
             track.query = tuple(s.casefold() for s in query)

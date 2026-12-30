@@ -56,6 +56,14 @@ class CoverTests(unittest.TestCase):
     def read(self):
         return covers.read_track(str(self.path), player.ALL_EXTS)
 
+    def test_unknown_container_uses_filename_and_sidecar(self):
+        (self.root / "film.png").write_bytes(png("blue"))
+        with patch.object(covers, "MutagenFile", return_value=None), patch.object(covers, "_diagnose") as log:
+            track = covers.read_track(str(self.root / "film.mkv"), player.ALL_EXTS)
+        log.assert_not_called()
+        self.assertEqual(track.title, "film")
+        self.assertIsNotNone(track.image)
+
     def test_priority(self):
         (self.root / "cover.png").write_bytes(png("blue"))
         track = self.read()
