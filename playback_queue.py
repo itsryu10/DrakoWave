@@ -59,15 +59,16 @@ class PlaybackQueue:
         current = self.current
         rows = list(rows)
         ids = [row.id for row in rows]
-        if len(set(ids)) != len(ids):
+        live = set(ids)
+        if len(live) != len(ids):
             raise ValueError("Identificativo coda duplicato")
-        keep = current and current.id in ids
+        keep = current and current.id in live
         detached = bool(current and playing and not keep)
         if detached:
             if not self.detached:
                 following = self.items[self.index + 1:]
-                self.successor = next((x.id for x in following if x.id in ids), None)
-            if self.successor not in ids:
+                self.successor = next((x.id for x in following if x.id in live), None)
+            if self.successor not in live:
                 self.successor = ids[0] if ids else None
             rows.append(current)
             self.index = len(rows) - 1
@@ -76,7 +77,6 @@ class PlaybackQueue:
             self.index = ids.index(current.id) if keep else (0 if rows else -1)
         self.detached = detached
         self.items = tuple(rows)
-        live = set(ids)
         self.priority = tuple(dict.fromkeys(i for i in (*priority, *self.priority) if i in live))
         self.modified = True
         self.reset_shuffle()
