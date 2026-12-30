@@ -810,4 +810,6 @@ class MediaPlayer(QMainWindow):
         if getattr(self, "tray", None): self.tray.hide()
         self.p.terminate(); super().closeEvent(e)
 if __name__ == "__main__":
+    # Keep the video widget native without creating opaque Wayland surfaces for its siblings.
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
     app = QApplication(sys.argv); app.setDesktopFileName("dracowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())
