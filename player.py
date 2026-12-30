@@ -1,8 +1,11 @@
-import json
+from engine import PlaybackMixin
+from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
+import settings
+from themes import THEMES
+from tray import TrayMixin
 import math
-import stat
 import time
-import sys, locale
+import sys
 from playlist_panel import PlaylistPanel
 from playlist_models import IDENTITY
 from collections import OrderedDict
@@ -12,7 +15,7 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtSlot, pyqtProperty, pyqtCla
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QLinearGradient, QCursor, QFont, QShortcut, QKeySequence
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFileDialog, QStackedWidget, QComboBox, QListWidget, QListWidgetItem, QStyledItemDelegate, QStyle
 from PyQt6.QtWidgets import QInputDialog, QMessageBox
-from library_store import ResumePoint, SQLiteLibrary
+from library_store import SQLiteLibrary
 import mpv
 AUDIO_EXTS = {".mp3", ".flac", ".wav", ".ogg", ".m4a", ".opus", ".aac", ".wma"}
 VIDEO_EXTS = {".mp4", ".mkv", ".avi", ".webm", ".mov", ".m4v", ".wmv"}
@@ -23,38 +26,11 @@ def fmt(sec):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 # nome, stile, sfondo (RGBA), testo (RGB), schermo, colore principale, testo sul colore principale
-THEMES = {
-    "vetro_chiaro": ("Vetro Chiaro", "vetro", (244, 245, 250, 222), (17, 17, 19), None, "#5856d6", "#ffffff"),
-    "vetro_scuro": ("Vetro Scuro", "vetro", (22, 22, 26, 215), (255, 255, 255), None, "#0a5fc2", "#ffffff"),
-    "vetro_tramonto": ("Vetro Tramonto", "vetro", (118, 30, 70, 215), (255, 255, 255), None, "#ffb340", "#2a1400"),
-    "ghiera_ghiaccio": ("Ghiera Ghiaccio", "ghiera", (236, 239, 245, 240), (23, 24, 28), "#ffffff", "#4438ca", "#ffffff"),
-    "ghiera_notte": ("Ghiera Notte", "ghiera", (24, 25, 30, 235), (255, 255, 255), "#0f1420", "#0a5fc2", "#ffffff"),
-    "ghiera_drago": ("Ghiera Drago", "ghiera", (120, 16, 28, 235), (255, 255, 255), "#1a0c0e", "#d3202f", "#ffffff"),
-    "barra_chiaro": ("Barra Chiaro", "barra", (242, 242, 240, 240), (20, 20, 22), None, "#5b2be0", "#ffffff"),
-    "barra_scuro": ("Barra Scuro", "barra", (24, 24, 28, 232), (255, 255, 255), None, "#7a5cff", "#ffffff"),
-    "barra_drago": ("Barra Drago", "barra", (120, 16, 28, 235), (255, 255, 255), None, "#d3202f", "#ffffff"),
-}
 SETTINGS_PATH = Path.home() / ".config/beatframe/settings.json"
 
-def load_theme_mode():
-    try:
-        d = json.loads(SETTINGS_PATH.read_text())
-        m = d.get("theme", "vetro_scuro")
-        return m if m in THEMES else "vetro_scuro"
-    except Exception:
-        return "vetro_scuro"
 
 def save_setting(key, value):
-    try:
-        SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-        d = {}
-        if SETTINGS_PATH.exists():
-            try: d = json.loads(SETTINGS_PATH.read_text())
-            except Exception: d = {}
-        d[key] = value
-        SETTINGS_PATH.write_text(json.dumps(d, indent=2))
-    except Exception:
-        pass
+    settings.save(SETTINGS_PATH, key, value)
 
 
 def round_pix(pix, size, rad):
@@ -64,66 +40,8 @@ def round_pix(pix, size, rad):
     p = QPainter(out); p.setRenderHint(QPainter.RenderHint.Antialiasing)
     path = QPainterPath(); path.addRoundedRect(0, 0, size, size, rad, rad); p.setClipPath(path); p.drawPixmap(0, 0, cr); p.end()
     return out
-from PyQt6.QtDBus import QDBusConnection, QDBusAbstractAdaptor, QDBusMessage, QDBusObjectPath, QDBusArgument
-@pyqtClassInfo("D-Bus Interface", "org.mpris.MediaPlayer2")
-class MprisRootAdaptor(QDBusAbstractAdaptor):
-    def __init__(self, p): super().__init__(p); self.p = p
-    @pyqtSlot()
-    def Raise(self): self.p.show(); self.p.raise_(); self.p.activateWindow()
-    @pyqtSlot()
-    def Quit(self): self.p.close()
-    @pyqtProperty(str)
-    def Identity(self): return "DracoWave"
-    @pyqtProperty(str)
-    def DesktopEntry(self): return "dracowave"
-    @pyqtProperty(bool)
-    def CanQuit(self): return True
-    @pyqtProperty(bool)
-    def CanRaise(self): return True
-    @pyqtProperty(bool)
-    def HasTrackList(self): return False
-    @pyqtProperty("QStringList")
-    def SupportedUriSchemes(self): return ["file"]
-    @pyqtProperty("QStringList")
-    def SupportedMimeTypes(self): return ["audio/mpeg", "audio/flac", "audio/ogg", "video/mp4"]
-
-@pyqtClassInfo("D-Bus Interface", "org.mpris.MediaPlayer2.Player")
-class MprisPlayerAdaptor(QDBusAbstractAdaptor):
-    def __init__(self, p): super().__init__(p); self.p = p
-    @pyqtSlot()
-    def Next(self): self.p.next()
-    @pyqtSlot()
-    def Previous(self): self.p.prev()
-    @pyqtSlot()
-    def PlayPause(self): self.p.toggle()
-    @pyqtSlot()
-    def Pause(self):
-        if self.p.play_requested: self.p.toggle()
-    @pyqtSlot()
-    def Play(self):
-        if not self.p.play_requested and self.p.has_tracks: self.p.toggle()
-    @pyqtSlot()
-    def Stop(self): self.Pause()
-    @pyqtProperty(str)
-    def PlaybackStatus(self): return self.p.mpris_status()
-    @pyqtProperty("QVariantMap")
-    def Metadata(self): return self.p.mpris_metadata()
-    @pyqtProperty(bool)
-    def CanGoNext(self): return self.p.has_tracks
-    @pyqtProperty(bool)
-    def CanGoPrevious(self): return self.p.has_tracks
-    @pyqtProperty(bool)
-    def CanPlay(self): return self.p.has_tracks
-    @pyqtProperty(bool)
-    def CanPause(self): return True
-    @pyqtProperty(bool)
-    def CanSeek(self): return False
-    @pyqtProperty(bool)
-    def CanControl(self): return True
-
 PL_WIDTH = 300
 COVER = 190
-CHECKPOINT_SECONDS = 10
 def artwork(covers, path, track):
     custom = getattr(covers, "custom", {}).get(("track", path))
     if custom:
@@ -286,7 +204,7 @@ class BarView(QWidget):
         self._cover_key = key
 
 
-class MediaPlayer(QMainWindow):
+class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     _playback_event = pyqtSignal(object)
     _saved = pyqtSignal(object)
 
@@ -309,12 +227,10 @@ class MediaPlayer(QMainWindow):
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
         self._drag = None; self._seek = False; self.library = SQLiteLibrary(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
-        self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = load_theme_mode()
+        preferences = settings.read(SETTINGS_PATH)
+        self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = settings.theme(preferences)
         self._loaded = False
-        try:
-            online = json.loads(SETTINGS_PATH.read_text()).get("online_covers") is True
-        except Exception:
-            online = False
+        online = preferences.get("online_covers") is True
         self.covers = Covers(self, ALL_EXTS, online)
         self.covers.changed.connect(self._cover_changed)
         self._last_save = None
@@ -422,162 +338,6 @@ class MediaPlayer(QMainWindow):
             self._seek = False
             return True
         return super().eventFilter(obj, e)
-
-    def _mpv(self):
-        locale.setlocale(locale.LC_NUMERIC, "C")
-        self.p = mpv.MPV(wid=str(int(self.vw.winId())), vo="gpu", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
-        self.p.volume = 80
-        self._playback_event.connect(self._handle_playback, Qt.ConnectionType.QueuedConnection)
-
-        # Only the MPV event thread touches this ID. FILE_LOADED has no payload.
-        started_id = None
-
-        @self.p.event_callback("start-file", "file-loaded", "end-file")
-        def _on_playback(ev):
-            nonlocal started_id
-            kind = ev.event_id.value
-            if kind == mpv.MpvEventID.START_FILE:
-                started_id = ev.data.playlist_entry_id
-            elif kind == mpv.MpvEventID.FILE_LOADED:
-                self._playback_event.emit((started_id, None, None, None))
-            else:
-                data = ev.data
-                if data.playlist_entry_id == started_id:
-                    started_id = None
-                # Copy native values before MPV reuses the event buffer.
-                self._playback_event.emit((data.playlist_entry_id, data.reason,
-                                           data.error, data.playlist_insert_id))
-
-    @staticmethod
-    def _stamp(path):
-        try:
-            info = Path(path).stat()
-            if stat.S_ISREG(info.st_mode):
-                return info.st_size, info.st_mtime_ns
-        except (OSError, ValueError):
-            return None
-
-    def _checkpoint(self, final=False):
-        # Do not let a paused decoder's frame rounding move the bookmark on each launch.
-        if self._restored_idle or not self._loaded or not self._file_stamp or not self.queue.current:
-            return
-        now = time.monotonic()
-        if not final and now < self._checkpoint_due:
-            return
-        self._checkpoint_due = now + CHECKPOINT_SECONDS
-        try:
-            if self.p.seeking:
-                if not final or self._seek_target is None:
-                    self._checkpoint_due = now + 1
-                    return
-                pos = self._seek_target
-            elif self.p.eof_reached:
-                pos = 0
-            else:
-                pos = self.p.time_pos
-                self._seek_target = None
-            duration = self.p.duration
-        except Exception:
-            return
-        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (pos, duration)):
-            return
-        if duration <= 0 or pos < 0:
-            return
-        point = None
-        if 0 < pos < duration:
-            point = ResumePoint(self.queue.current.id, pos, *self._file_stamp)
-        if point != self.library.resume or self._save_error:
-            self.library.resume = point
-            self._autosave()
-
-    def _restore_loaded(self):
-        target = self._resume_target
-        self._resume_target = None
-        try:
-            duration = self.p.duration
-            if (self.p.seekable and duration and math.isfinite(duration)
-                    and 0 < target < duration):
-                self.p.command("seek", str(target), "absolute+exact")
-            else:
-                self.library.resume = None
-                self._autosave()
-        except Exception as exc:
-            print(f"MPV: ripristino posizione non riuscito: {exc}", file=sys.stderr)
-        self._restored_idle = not self._resume_play
-        self.p.pause = not self._resume_play
-        self.bplay.setText("⏸" if self._resume_play else "▶")
-
-    def _invalidate_playback(self):
-        self._resume_target = None
-        self._restored_idle = False
-        self._seek_target = None
-        self._generation += 1
-        self._active_entry_id = None
-        self._loading = self._loaded = False
-
-    def _playback_failed(self, error):
-        self._invalidate_playback()
-        print(f"MPV: {error}", file=sys.stderr)
-        if self._automatic:
-            self._failed_indices.add(self.queue.index)
-            if len(self._failed_indices) < len(self.queue.items):
-                generation = self._generation
-                def skip_failed():
-                    if not self._closing and generation == self._generation:
-                        self._advance(1, automatic=True)
-                QTimer.singleShot(0, skip_failed)
-                return
-        self.bplay.setText("▶")
-        self.pl_panel.list.viewport().update()
-        self.sl.setValue(0)
-        self.le.setText("0:00")
-        self.lr.setText("-0:00")
-        self._sync_mpris()
-
-    @pyqtSlot(object)
-    def _handle_playback(self, event):
-        entry_id, reason, error, inserted_id = event
-        if self._closing or entry_id is None or entry_id != self._active_entry_id:
-            return
-        if reason is None:  # FILE_LOADED
-            self._loading = False
-            self._loaded = True
-            duration = self.p.duration
-            self._short_track = isinstance(duration, (int, float)) and 0 < duration < 5
-            if self._resume_target is not None:
-                self._restore_loaded()
-            self._checkpoint_due = time.monotonic() + CHECKPOINT_SECONDS
-            self._sync_mpris()
-            return
-
-        if reason == mpv.MpvEventEndFile.EOF and self._loaded and not self._restored_idle:
-            self.record_listen(eof=True)
-
-        # No automatic advance while preparing a paused startup frame, even on EOF.
-        idle = self._restored_idle
-        # Consume the ID before any action that can start a new load.
-        self._invalidate_playback()
-        end = mpv.MpvEventEndFile
-        if reason == end.ERROR:
-            self._playback_failed(error)
-        elif reason == end.REDIRECT and inserted_id:
-            self._active_entry_id = inserted_id
-            self._loading = True
-        elif reason == end.EOF and idle:
-            self.library.resume = None
-            self._autosave()
-            self._sync_mpris()
-        elif reason == end.EOF and self.queue.current:
-            self._failed_indices.clear()
-            if self.rep and not self.queue.detached:
-                # loop-file normally loops internally. Repeat may have been
-                # enabled after the final EOF was already queued.
-                self._play_current(automatic=True)
-            else:
-                self._advance(1, automatic=True)
-        else:
-            self.bplay.setText("▶")
-            self._sync_mpris()
 
     def _style_toggle(self, button, bar_button, active):
         rgb = self._rgba
@@ -949,22 +709,6 @@ class MediaPlayer(QMainWindow):
         return (self._loading or self._loaded) and not self.p.pause
     @property
     def playing(self): return self._loaded and not self.p.pause
-    def mpris_status(self):
-        return "Playing" if self.playing else "Paused" if self._loaded else "Stopped"
-    def mpris_metadata(self):
-        if not self._loaded or not self.queue.current: return {}
-        return {"mpris:trackid": QDBusObjectPath(f"/org/beatframe/track/{self.queue.current.id}"), "xesam:title": self.lt.text(), "xesam:artist": QDBusArgument([self.la.text()], QMetaType.Type.QStringList.value)}
-    def _sync_mpris(self):
-        if not getattr(self, "_mpris_ok", False): return
-        state = (self.mpris_status(), self.lt.text(), self.la.text(), self.queue.current, self.has_tracks)
-        if state == self._last_mpris_state: return
-        self._last_mpris_state = state
-        m = QDBusMessage.createSignal("/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged")
-        m.setArguments(["org.mpris.MediaPlayer2.Player", {"PlaybackStatus": state[0], "Metadata": self.mpris_metadata(),
-                        "CanPlay": self.has_tracks, "CanGoNext": self.has_tracks,
-                        "CanGoPrevious": self.has_tracks}, QDBusArgument([], QMetaType.Type.QStringList.value)])
-        self._mpris_bus.send(m)
-
     def reset_listen(self):
         self._listened = 0
         self._last_sample = None
@@ -1013,21 +757,6 @@ class MediaPlayer(QMainWindow):
 
         self._sync_mpris()
 
-    def _init_tray(self):
-        if not QSystemTrayIcon.isSystemTrayAvailable(): self.tray=None; return
-        ic=QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))
-        self.tray = QSystemTrayIcon(ic, self); self.tray.setToolTip("DracoWave")
-        m = QMenu(self); m.addAction("Play / Pausa", self.toggle); m.addAction("Precedente", self.prev); m.addAction("Successivo", self.next)
-        m.addSeparator(); m.addAction("Mostra / Nascondi", self._show_hide); m.addSeparator(); m.addAction("Esci", self._quit)
-        self.tray.setContextMenu(m)
-        self.tray.activated.connect(lambda r: self._show_hide() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
-        self.tray.show()
-    def _show_hide(self):
-        if self.isVisible() and not self.isMinimized(): self.hide()
-        else: self.showNormal(); self.raise_(); self.activateWindow()
-    def _quit(self):
-        if self.close():
-            QApplication.quit()
     def closeEvent(self, e):
         self._checkpoint(final=True)
         try:
