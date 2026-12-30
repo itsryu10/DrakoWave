@@ -8,6 +8,7 @@ from unittest.mock import patch
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 import player
 from playlists import Library
+from library_store import SQLiteLibrary
 
 
 class PlaylistTests(unittest.TestCase):
@@ -81,12 +82,13 @@ class PlaylistTests(unittest.TestCase):
             win._append_tracks(["/a.mp3", "/b.mp3"])
             with patch.object(player.QInputDialog, "getText", return_value=("Copia", True)):
                 panel._name("Duplica")
-            self.assertFalse(win.play_requested)
+            self.assertTrue(win.play_requested)
             win.remove_i(0)
             self.assertEqual(win.playlist, ["/b.mp3"])
             panel.selector.activated.emit(0)
             self.assertEqual(win.playlist, ["/a.mp3", "/b.mp3"])
-            saved = Library(win.library.path.parent)
+            win.library.flush()
+            saved = SQLiteLibrary(win.library.path.parent)
             saved.load()
             self.assertEqual(saved.active, first)
             self.assertEqual(saved.entries, win.library.entries)
@@ -95,7 +97,8 @@ class PlaylistTests(unittest.TestCase):
                                   return_value=getattr(player.QMessageBox.StandardButton, answer)):
                     panel._delete()
                 self.assertEqual(panel.selector.count(), count)
-            restored = Library(win.library.path.parent)
+            win.library.flush()
+            restored = SQLiteLibrary(win.library.path.parent)
             restored.load()
             self.assertEqual(restored.active, win.library.active)
             self.assertEqual(restored.current["items"], ["/b.mp3"])

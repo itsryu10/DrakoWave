@@ -44,20 +44,32 @@ class Library:
     def load(self):
         self.writable = False
         try:
-            raw = self.path.read_text(encoding="utf-8")
+            self.read_archive(self.path.read_bytes())
         except FileNotFoundError:
             try:
-                legacy = json.loads(self.legacy.read_text(encoding="utf-8"))
+                legacy = self.legacy.read_bytes()
             except FileNotFoundError:
-                legacy = {"items": []}
-            validate_tracks(legacy)
-            self.current.update(items=legacy["items"], idx=legacy["idx"])
+                legacy = b'{"items":[]}'
+            self.read_archive(legacy, legacy=True)
             self.writable = True
             self.save()
             return
+        self.writable = True
 
-        data = json.loads(raw)
-        if not isinstance(data, dict) or data.get("version") != 1:
+    def read_archive(self, raw, legacy=False):
+        """Decode a snapshot without creating or replacing any files."""
+        def unique(pairs):
+            obj = dict(pairs)
+            if len(obj) != len(pairs):
+                raise ValueError("Chiave JSON duplicata")
+            return obj
+
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+        if legacy:
+            validate_tracks(data)
+            self.current.update(items=data["items"], idx=data["idx"])
+            return
+        if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
             raise ValueError("Formato archivio non supportato")
         entries, active = data.get("playlists"), data.get("active")
         if not isinstance(entries, dict) or not isinstance(active, str) or active not in entries:
@@ -67,7 +79,6 @@ class Library:
             if not isinstance(entry.get("name"), str) or not entry["name"].strip():
                 raise ValueError("Nome playlist non valido")
         self.entries, self.active = entries, active
-        self.writable = True
 
     def save(self):
         if not self.writable:

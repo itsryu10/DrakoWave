@@ -133,7 +133,7 @@ class CoverTests(unittest.TestCase):
 
     def test_delegate(self):
         track = self.read()
-        win = SimpleNamespace(idx=0, covers=SimpleNamespace(get=lambda path: track))
+        win = SimpleNamespace(is_current_row=lambda row: row == 0, covers=SimpleNamespace(get=lambda path: track))
         delegate = player.TrackDelegate(win, None)
         opt = QStyleOptionViewItem()
         opt.rect = QRect(0, 0, 320, 56)
@@ -261,7 +261,7 @@ class CoverTests(unittest.TestCase):
         c.tracks[path].retry_at = time.monotonic() - 1
         c.current = path
         rows = player.QListWidget()
-        win = SimpleNamespace(idx=0, th=next(iter(player.THEMES.values())), _closing=False,
+        win = SimpleNamespace(is_current_row=lambda row: row == 0, th=next(iter(player.THEMES.values())), _closing=False,
                               covers=c, lt=player.QLabel(), la=player.QLabel(), lb=player.QLabel(),
                               cov=player.QLabel(), pl_panel=SimpleNamespace(list=rows),
                               bar=SimpleNamespace(sync=lambda: None), _sync_mpris=lambda: None)

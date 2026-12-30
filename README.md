@@ -152,7 +152,20 @@ backup="$HOME/DracoWave-backup-$(date +%Y%m%d-%H%M%S)"
 cp -a "$HOME/.config/beatframe" "$backup" && ls -l "$backup"
 ```
 
-Check that the backup contains `playlists.json`. Back up your media separately. Playlists store paths, so keep the original folder structure. To restore, close the player, make a separate backup of the current settings, then copy the saved JSON files back into `~/.config/beatframe/` using your file manager. Replacing a file discards its current contents.
+For the development version, check that the backup contains `library-v2.sqlite3`. Back up your media separately. Playlists store paths, so keep the original folder structure. To restore with the player closed, first move the current profile to a separate safe location. Restore the complete saved profile into an empty directory at the original location. Keep database files and any associated journal together.
+
+### Playlist migration and downgrade (development branch)
+
+The first start creates a private backup of existing playlist JSON files and imports `playlists.json` version 1, falling back to `playlist.json` only if the former is absent. Original JSON files are retained unchanged. A failed validation blocks saving. The SQLite database takes precedence on subsequent starts. Changes made by an older installation to the JSON files are detected but never merged automatically.
+
+From the source folder with the player closed, the following commands create a verified SQLite backup and a separate version 1 library for an older installation. Both require a new destination file.
+
+```bash
+.venv/bin/python -m library_store backup "$HOME/.config/beatframe" "$HOME/dracowave-backup.sqlite3"
+.venv/bin/python -m library_store export-v1 "$HOME/.config/beatframe" "$HOME/dracowave-v1.json"
+```
+
+For recovery, place a copy of the SQLite backup named `library-v2.sqlite3` in a fresh profile. For downgrade, place the version 1 export as `playlists.json` in a separate clean profile for the older version. The export preserves the lists, their order, duplicate paths, cursors and active list. Only the SQLite backup includes the independent playback queue and listening position. The development version upgrades SQLite schema 2 to 3 in a transaction, retaining the filename. Back up the database before upgrading if you need to run an earlier development build. Never replace the only copy of an existing profile.
 
 ### Uninstall
 
@@ -184,11 +197,11 @@ If you only ran from source, skip the script. Once any menu installation has bee
 
 ### Add music and video
 
-Drag local files into the window or select the folder button (**Apri file o cartella**) to add a directory and its subfolders. For individual files, open **Playlist → Gestisci → Aggiungi brani…**. Double-click a playlist row to play it.
+Drag local files into the window or select the folder button (**Apri file o cartella**) to add a directory and its subfolders. To add individual files without replacing the playback queue, use **Playlist → Gestisci → Aggiungi brani…**. Double-click a playlist row to play it.
 
 ### Organize playlists
 
-Open **Playlist** or **LISTA** and use the selector to switch lists. Switching stops playback. Returning restores the selected track without resuming the elapsed time.
+Open **Playlist** or **LISTA** and use the selector to switch lists. Switching, editing or deleting lists leaves playback and its queue intact. Double-clicking a row or opening files starts a new queue from that list. Previous and Next follow the queue even when another list is open. The queue is restored on launch. When the saved file is available and seekable, DracoWave prepares it **paused** at the saved position. Press Play to continue. Shuffle uses each occurrence once per cycle and Previous retraces the shuffle history.
 
 | Action | Italian control |
 | --- | --- |
@@ -198,6 +211,8 @@ Open **Playlist** or **LISTA** and use the selector to switch lists. Switching s
 | Delete a list | **Gestisci → Elimina…** |
 | Save the library immediately | **Salva playlist** |
 | Export the active list’s paths and track index | **Gestisci → Esporta JSON…** |
+
+DracoWave saves the current queue occurrence and elapsed time approximately every 10 seconds during playback, after a pause or seek settles, and on normal exit. After a crash, the last completed save is used. A missing file keeps its position for a later retry. A change in file size or modification time invalidates the saved time. Playback precision depends on the media and decoder.
 
 Removing entries or deleting playlists leaves the original media on disk. A single-list export does not contain the full library.
 
@@ -224,7 +239,9 @@ DracoWave retains the original `beatframe` configuration directory for compatibi
 
 | Location | Contents |
 | --- | --- |
-| `~/.config/beatframe/playlists.json` | Playlist names, file paths, track indices and active playlist ID |
+| `~/.config/beatframe/library-v2.sqlite3` | Playlists, ordered occurrences, active list, queue, cursors, listening position and file size/modification time |
+| `~/.config/beatframe/backup-v1-*/` | Original JSON snapshots from migration |
+| `~/.config/beatframe/playlists.json` | Version 1 library retained after migration |
 | `~/.config/beatframe/playlist.json` | Legacy list imported when the new library is absent and retained after migration |
 | `~/.config/beatframe/settings.json` | Theme and online artwork preference |
 | `~/.cache/dracowave/covers/` | Downloaded artwork, also available when online lookup is disabled |
