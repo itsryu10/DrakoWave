@@ -224,6 +224,7 @@ class BarView(QWidget):
 
 
 class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
+    _video_ready = pyqtSignal(object)
     _playback_event = pyqtSignal(object)
     _saved = pyqtSignal(object)
 
@@ -274,6 +275,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
                 from PyQt6.QtCore import QPoint
                 if QApplication.screenAt(QPoint(*point)):
                     self.move(*point)
+        self._video_ready.connect(self._load_prepared, Qt.ConnectionType.QueuedConnection)
         self._mpv()
         self.load_playlist()
         self.tmr = QTimer(self); self.tmr.setInterval(250); self.tmr.timeout.connect(self._prog); self.tmr.timeout.connect(self.bar.sync); self.tmr.start()
@@ -599,17 +601,41 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         source = self.library.update_source_cursor()
         self.covers.current = path
         self._cover_changed(path)
+        args = (self._generation, path, paused, source, restore, point)
+        if self._file_stamp and Path(path).suffix.lower() in VIDEO_EXTS:
+            from PyQt6.QtCore import QThreadPool
+            from media_kind import inspect_file
+            from output_policy import video_options
+            self._loading = True
+            self.p.command("stop")
+
+            def prepare():
+                options = video_options(inspect_file(path))
+                try:
+                    self._video_ready.emit((*args, options))
+                except RuntimeError:
+                    pass
+
+            QThreadPool.globalInstance().start(prepare)
+        else:
+            self._load_prepared((*args, ""))
+
+    def _load_prepared(self, prepared):
+        generation, path, paused, source, restore, point, options = prepared
+        if self._closing or generation != self._generation:
+            return
         try:
-            if paused or self._resume_target is not None:
+            self._start_after_show = bool(options and not paused and self._resume_target is None)
+            if paused or self._resume_target is not None or self._start_after_show:
                 self.p.pause = True
             # MPV.play() discards the loadfile result, including the entry ID.
-            result = self.p.command("loadfile", path.encode(mpv.fs_enc), "replace")
+            result = self.p.command("loadfile", path.encode(mpv.fs_enc), "replace", *([-1, options] if options else []))
             entry_id = result.get("playlist_entry_id") if isinstance(result, dict) else None
             if type(entry_id) is not int or entry_id <= 0:
                 raise ValueError("playlist_entry_id mancante o non valido")
             self._active_entry_id = entry_id
             self._loading = True
-            if not paused and self._resume_target is None:
+            if not paused and self._resume_target is None and not self._start_after_show:
                 self.p.pause = False
         except Exception as exc:
             # A load can already be running even if its ID was unavailable.

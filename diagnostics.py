@@ -29,7 +29,7 @@ def describe(p, info):
             return None
 
     def show(*values):
-        return " · ".join("n/d" if x is None else str(x) for x in values)
+        return " · ".join("n/d" if x is None else f"{x:.4f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x) for x in values)
 
     def params(name):
         data = get(name)
@@ -38,6 +38,7 @@ def describe(p, info):
     video = info.get("video", {})
     audio = info.get("audio", {})
     v = params("video_params")
+    decoded = params("video_dec_params")
     target = params("video_target_params")
     a = params("audio_params")
     out = params("audio_out_params")
@@ -54,7 +55,11 @@ def describe(p, info):
         lines += ["", "VIDEO", "Codec / dimensioni / FPS   " + show(get("video_format"), get("width"), get("height"), get("container_fps")),
                   "Pixel / bit / primarie / matrice   " + show(video.get("pix_fmt") or v.get("pixelformat"), video.get("depth") or video.get("bits_per_raw_sample") or v.get("plane-depth"), v.get("primaries"), v.get("colormatrix")),
                   "Segnale sorgente   " + hdr(video),
-                  "Renderer   " + mode, "Tone mapping configurato   " + show(get("tone_mapping")),
+                  "Decoder (pixel / curva)   " + show(decoded.get("pixelformat"), decoded.get("gamma")),
+                  "Renderer   " + show(get("current_vo"), "OpenGL" if get("current_vo") == "libmpv" else None),
+                  "Filtri video   " + show(", ".join(f.get("name", "") for f in get("vf") or []) or "nessuno"),
+                  "Conversione   " + mode,
+                  "Obiettivo renderer (primarie / curva)   " + show(target.get("primaries"), destination), "Tone mapping configurato   " + show(get("tone_mapping")),
                   "Decodifica   " + show("software" if hw == "no" else hw),
                   "Persi (decoder / uscita)   " + show(get("decoder_frame_drop_count"), get("frame_drop_count")),
                   "Scarto A/V (s)   " + show(get("avsync"))]
@@ -90,6 +95,9 @@ class Diagnostics(QDialog):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.ready.connect(self.receive)
+        self.endpoint = ""
+        self.polling = False
+        self.endpoint_ready.connect(self.update_endpoint)
         self.generation = None
         self.info = {}
 
@@ -105,6 +113,12 @@ class Diagnostics(QDialog):
     def receive(self, generation, info):
         if generation == self.generation:
             self.info = info
+
+    endpoint_ready = pyqtSignal(str)
+
+    def update_endpoint(self, result):
+        self.endpoint = result
+        self.polling = False
 
     def refresh(self):
         w = self.win
@@ -123,7 +137,21 @@ class Diagnostics(QDialog):
                     pass
 
             QThreadPool.globalInstance().start(read)
-        text = describe(w.p, self.info)
+        if not self.polling:
+            self.polling = True
+            from output_policy import sink_details
+
+            def poll():
+                try:
+                    self.endpoint_ready.emit(sink_details())
+                except RuntimeError:
+                    pass
+
+            QThreadPool.globalInstance().start(poll)
+        text = describe(w.p, self.info) + "\nSink audio   " + self.endpoint
+        if w._playing_video:
+            screen = w.video.screen()
+            text += f"\nDisplay   {screen.name()} · {screen.refreshRate():.2f} Hz · superficie SDR, HDR nativo non verificato"
         if self.body.toPlainText() != text:
             scroll = self.body.verticalScrollBar()
             pos = scroll.value()

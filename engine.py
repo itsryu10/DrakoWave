@@ -116,6 +116,7 @@ class PlaybackMixin:
 
     def _invalidate_playback(self):
         self._playing_video = False
+        self._start_after_show = False
         if self.video.isFullScreen():
             self.video.exit_full()
         self.video.hide()
@@ -154,6 +155,9 @@ class PlaybackMixin:
             self._loading = False
             self._loaded = True
             self.video.loaded()
+            if self._start_after_show:
+                self._start_after_show = False
+                self.p.pause = False
             if getattr(self, "tray", None) and self.tray.isVisible() and self.prefs.get("notifications") and not self._restored_idle:
                 self.tray.showMessage("DrakoWave", self.lt.text())
             duration = self.p.duration
