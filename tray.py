@@ -5,7 +5,7 @@ class TrayMixin:
     def _init_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable(): self.tray=None; return
         ic = self.windowIcon()
-        self.tray = QSystemTrayIcon(ic, self); self.tray.setToolTip("DracoWave")
+        self.tray = QSystemTrayIcon(ic, self); self.tray.setToolTip("DrakoWave")
         m = QMenu(self); m.addAction("Play / Pausa", self.toggle); m.addAction("Precedente", self.prev); m.addAction("Successivo", self.next)
         m.addSeparator(); m.addAction("Mostra / Nascondi", self._show_hide); m.addSeparator(); m.addAction("Esci", self._quit)
         self.tray.setContextMenu(m)

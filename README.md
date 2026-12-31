@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="icon.png" width="128" height="128" alt="DracoWave logo">
+  <img src="icon.png" width="128" height="128" alt="DrakoWave logo">
 </p>
 
-<h1 align="center">DracoWave</h1>
+<h1 align="center">DrakoWave</h1>
 
 <p align="center">
   <strong>A Linux desktop player for your local music and video collection</strong>
@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Python-3.14-3776ab?logo=python&amp;logoColor=white" alt="Python 3.14">
 </p>
 
-DracoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
+DrakoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
 
 > [!IMPORTANT]
 > **The first public prerelease, v0.1.0-beta, is source only.** No precompiled executable is distributed. You can [run the source](#installation) directly or [build a Linux executable](#build-a-local-executable) for personal use. The archive instructions in INSTALL.md refer to an internal test package.
@@ -24,7 +24,7 @@ DracoWave brings playback, artwork and named playlists together in a PyQt6 inter
 
 ## Local candidate v0.2.0-beta RC1
 
-Use **LISTA** (Ctrl+L) to switch between the compact player and the library. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/dracowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Press F for full screen and Esc to exit full screen.
+Use **LISTA** (Ctrl+L) to switch between the compact player and the library. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/drakowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Press F for full screen and Esc to exit full screen.
 
 Open **ⓘ** or press **Ctrl+I** in the main window for live technical information. The reported audio rate is measured at mpv’s output. The renderer target describes the application output. Subsequent mixing and the actual display signal require external verification. Leave passthrough disabled unless the receiver and link support the selected formats. With passthrough the receiver may control volume. Gapless output depends on format changes and decoder handoff. No sample rate is forced. Native DSD, bit-perfect output and Dolby Vision output are unverified.
 
@@ -32,19 +32,19 @@ Open **ⓘ** or press **Ctrl+I** in the main window for live technical informati
 
 See [Arch and CachyOS testing](packaging/README.md). This branch is under development. **Impostazioni → Aggiornamenti** offers manual checks and optional checks at startup. **Stable** excludes prereleases. **Beta** includes both stable releases and prereleases. Checks contact GitHub and are off by default.
 
-The local candidate has no production verification key. Checks can report available versions but network installation stays disabled. A managed installation with an official key requires confirmation, an authentic signed manifest for a newer version and a matching SHA-256 digest. The per-user launcher can switch back to a retained previous build after closing DracoWave with `python ~/.local/share/dracowave/current/updates.py --rollback`. This switches the application only. Back up the entire profile before changing versions.
+The local candidate has no production verification key. Checks can report available versions but network installation stays disabled. A managed installation with an official key requires confirmation, an authentic signed manifest for a newer version and a matching SHA-256 digest. The per-user launcher can switch back to a retained previous build after closing DrakoWave with `python ~/.local/share/drakowave/current/updates.py --rollback`. This switches the application only. Back up the entire profile before changing versions.
 
 ## Features
 
 - **Music and video** — Play local files with libmpv, seek through a track, adjust volume, shuffle playback or repeat the current item.
-- **Playlists** — Create, name, duplicate and export multiple lists. DracoWave automatically saves changes, the active list and each list’s selected track.
+- **Playlists** — Create, name, duplicate and export multiple lists. DrakoWave automatically saves changes, the active list and each list’s selected track.
 - **Artwork** — See embedded images, nearby cover files and playlist thumbnails. Online lookup is optional and off by default.
 - **Appearance** — Choose Vetro, iPod Classic, iPod Nano or Barra. Save named combinations of shell color, control color and transparency.
 - **Desktop controls** — Use MPRIS playback controls and the system tray on compatible desktops.
 
 ### Media formats
 
-DracoWave recognizes the following file extensions when adding media. Playback depends on the container, codecs and installed libmpv build. Individual format and codec combinations have not all been tested.
+DrakoWave recognizes the following file extensions when adding media. Playback depends on the container, codecs and installed libmpv build. Individual format and codec combinations have not all been tested.
 
 | Media | Recognized extensions |
 | --- | --- |
@@ -78,11 +78,11 @@ sudo pacman -S --needed python python-pip mpv ffmpeg
 
 ### 2. Get the source
 
-Choose **one** method. Both should leave your terminal in the folder containing `player.py`, `requirements.txt` and `dracowave.spec`.
+Choose **one** method. Both should leave your terminal in the folder containing `player.py`, `requirements.txt` and `drakowave.spec`.
 
 **Download a ZIP from GitHub**
 
-1. Open [DracoWave releases](https://github.com/itsryu10/DracoWave/releases) and select **v0.1.0-beta**.
+1. Open [DrakoWave releases](https://github.com/itsryu10/DrakoWave/releases) and select **v0.1.0-beta**.
 2. Under **Assets**, download **Source code (zip)**.
 3. Extract the archive using your file manager. Open the extracted folder containing `player.py`, right-click an empty area and choose **Open in Terminal**.
 
@@ -91,14 +91,14 @@ Choose **one** method. Both should leave your terminal in the folder containing 
 ```bash
 sudo pacman -S --needed git
 cd "$HOME"
-git clone https://github.com/itsryu10/DracoWave.git
-cd DracoWave
+git clone https://github.com/itsryu10/DrakoWave.git
+cd DrakoWave
 git switch --detach v0.1.0-beta
 ```
 
 Git’s detached HEAD message is expected when selecting a release tag.
 
-### 3. Create a virtual environment and run DracoWave
+### 3. Create a virtual environment and run DrakoWave
 
 The virtual environment keeps the project’s Python packages separate from system Python.
 
@@ -122,30 +122,30 @@ This step is optional. Close the player and run these commands from the source f
 ```bash
 sudo pacman -S --needed binutils
 .venv/bin/python -m pip install PyInstaller==6.22.3
-.venv/bin/python -m PyInstaller --distpath dist/v0.1.0-beta --workpath build/v0.1.0-beta/final dracowave.spec
-./dist/v0.1.0-beta/dracowave
+.venv/bin/python -m PyInstaller --distpath dist/v0.1.0-beta --workpath build/v0.1.0-beta/final drakowave.spec
+./dist/v0.1.0-beta/drakowave
 ```
 
-### Add DracoWave to the applications menu
+### Add DrakoWave to the applications menu
 
 Close the test build. The scripts expect the executable, icon and desktop entry in their own directory. Prepare a separate copy for this version and install it for your account.
 
 ```bash
 mkdir -p dist/menu-v0.1.0-beta
-cp dist/v0.1.0-beta/dracowave icon.png dracowave.desktop install.sh uninstall.sh dist/menu-v0.1.0-beta/
+cp dist/v0.1.0-beta/drakowave icon.png drakowave.desktop install.sh uninstall.sh dist/menu-v0.1.0-beta/
 sh dist/menu-v0.1.0-beta/install.sh
 ```
 
-The installer puts the executable in `~/.local/bin/dracowave` and the launcher and icon under `$XDG_DATA_HOME` (default `~/.local/share`). It refuses to overwrite existing files. Search for **DracoWave** in your applications menu. Sign out and back in if the menu has not refreshed.
+The installer puts the executable in `~/.local/bin/drakowave` and the launcher and icon under `$XDG_DATA_HOME` (default `~/.local/share`). It refuses to overwrite existing files. Search for **DrakoWave** in your applications menu. Sign out and back in if the menu has not refreshed.
 
 **Keep the entire `dist/menu-v0.1.0-beta` folder unchanged.** The uninstaller compares these copies with the installed files before removing anything.
 
 ### Back up your playlists
 
-Close DracoWave before backing up, updating or restoring. After saving your first playlist, run the following to create a dated copy of your library and preferences outside the project.
+Close DrakoWave before backing up, updating or restoring. After saving your first playlist, run the following to create a dated copy of your library and preferences outside the project.
 
 ```bash
-backup="$HOME/DracoWave-backup-$(date +%Y%m%d-%H%M%S)"
+backup="$HOME/DrakoWave-backup-$(date +%Y%m%d-%H%M%S)"
 cp -a "$HOME/.config/beatframe" "$backup" && ls -l "$backup"
 ```
 
@@ -158,15 +158,15 @@ The first start creates a private backup of existing playlist JSON files and imp
 From the source folder with the player closed, the following commands create a verified SQLite backup and a separate version 1 library for an older installation. Both require a new destination file.
 
 ```bash
-.venv/bin/python -m library_store backup "$HOME/.config/beatframe" "$HOME/dracowave-backup.sqlite3"
-.venv/bin/python -m library_store export-v1 "$HOME/.config/beatframe" "$HOME/dracowave-v1.json"
+.venv/bin/python -m library_store backup "$HOME/.config/beatframe" "$HOME/drakowave-backup.sqlite3"
+.venv/bin/python -m library_store export-v1 "$HOME/.config/beatframe" "$HOME/drakowave-v1.json"
 ```
 
 For recovery, place a copy of the SQLite backup named `library-v2.sqlite3` in a fresh profile. For downgrade, place the version 1 export as `playlists.json` in a separate clean profile for the older version. The export preserves the lists, their order, duplicate paths, cursors and active list. Only the SQLite backup includes the playback queue, listening position, favorites, listening history and custom artwork. The development version upgrades SQLite schemas 2 and 3 to 4 in a transaction, retaining the filename. Back up the database before upgrading if you need to run an earlier development build. Never replace the only copy of an existing profile.
 
 ### Uninstall
 
-If you installed the menu entry, close DracoWave and run this from the original source folder under the same account and XDG settings.
+If you installed the menu entry, close DrakoWave and run this from the original source folder under the same account and XDG settings.
 
 ```bash
 sh dist/menu-v0.1.0-beta/uninstall.sh
@@ -198,7 +198,7 @@ Drag local files into the window or select the folder button (**Apri file o cart
 
 ### Organize playlists
 
-Open **Playlist** or **LISTA** and use the selector to switch lists. Switching, editing or deleting lists leaves playback and its queue intact. Double-clicking a row or opening files starts a new queue from that list. Previous and Next follow the queue even when another list is open. The queue is restored on launch. When the saved file is available and seekable, DracoWave prepares it **paused** at the saved position. Press Play to continue. Shuffle uses each occurrence once per cycle and Previous retraces the shuffle history.
+Open **Playlist** or **LISTA** and use the selector to switch lists. Switching, editing or deleting lists leaves playback and its queue intact. Double-clicking a row or opening files starts a new queue from that list. Previous and Next follow the queue even when another list is open. The queue is restored on launch. When the saved file is available and seekable, DrakoWave prepares it **paused** at the saved position. Press Play to continue. Shuffle uses each occurrence once per cycle and Previous retraces the shuffle history.
 
 | Action | Italian control |
 | --- | --- |
@@ -216,7 +216,7 @@ Use **Ctrl+F** to search the current view by filename, title, artist or album. T
 - **Riproduci dopo** gives the selected block priority even in shuffle mode.
 - Existing favorites and history are retained in SQLite and hidden from navigation. Custom images are copied into SQLite. A track image applies to all occurrences of its path. Playlist images belong to individual lists. Media tags stay untouched.
 
-DracoWave saves the current queue occurrence and elapsed time approximately every 10 seconds during playback, after a pause or seek settles, and on normal exit. After a crash, the last completed save is used. A missing file keeps its position for a later retry. A change in file size or modification time invalidates the saved time. Playback precision depends on the media and decoder.
+DrakoWave saves the current queue occurrence and elapsed time approximately every 10 seconds during playback, after a pause or seek settles, and on normal exit. After a crash, the last completed save is used. A missing file keeps its position for a later retry. A change in file size or modification time invalidates the saved time. Playback precision depends on the media and decoder.
 
 Removing entries or deleting playlists leaves the original media on disk. A single-list export does not contain the full library.
 
@@ -230,7 +230,7 @@ On supported desktops, use the tray menu for playback, **Mostra / Nascondi** to 
 
 ### Manage cover art
 
-DracoWave looks for embedded art first, then nearby images, then cached downloads. To supply artwork yourself, place an image beside the track.
+DrakoWave looks for embedded art first, then nearby images, then cached downloads. To supply artwork yourself, place an image beside the track.
 
 - For one track, match its base name, for example `Sunrise.flac` and `Sunrise.jpg`.
 - For an album, use `cover`, `folder`, `front`, `artwork` or `album` with a lowercase `.jpg`, `.jpeg`, `.png` or `.webp` extension. In folders with multiple media files, the album tag must match the folder name for shared artwork to apply, ignoring case.
@@ -239,7 +239,7 @@ To enable optional lookup, open **Impostazioni → Libreria e copertine** and ch
 
 ## Privacy and storage
 
-DracoWave retains the original `beatframe` configuration directory for compatibility.
+DrakoWave retains the original `beatframe` configuration directory for compatibility.
 
 | Location | Contents |
 | --- | --- |
@@ -248,13 +248,13 @@ DracoWave retains the original `beatframe` configuration directory for compatibi
 | `~/.config/beatframe/playlists.json` | Version 1 library retained after migration |
 | `~/.config/beatframe/playlist.json` | Legacy list imported when the new library is absent and retained after migration |
 | `~/.config/beatframe/settings.json` | Theme and online artwork preference |
-| `~/.cache/dracowave/covers/` | Downloaded artwork, also available when online lookup is disabled |
+| `~/.cache/drakowave/covers/` | Downloaded artwork, also available when online lookup is disabled |
 
 **Online artwork lookup is off by default.** When enabled, missing covers can trigger requests for the current track or visible playlist thumbnails.
 
-1. For eligible tags, DracoWave sends the case-normalized **album artist** (falling back to track artist) and **album title** in an HTTPS search query to MusicBrainz.
+1. For eligible tags, DrakoWave sends the case-normalized **album artist** (falling back to track artist) and **album title** in an HTTPS search query to MusicBrainz.
 2. For a matching release, it requests the front image from Cover Art Archive using the **MusicBrainz release ID**. Image requests may follow redirects.
-3. The requests identify DracoWave and its version through the User-Agent header. Servers receiving requests can see the connecting IP address. The lookup does not upload media files, local paths, playlist names or a separate track-title field.
+3. The requests identify DrakoWave and its version through the User-Agent header. Servers receiving requests can see the connecting IP address. The lookup does not upload media files, local paths, playlist names or a separate track-title field.
 
 Disabling lookup leaves cached images on disk. To clear them, close the player and remove the contents of the cover cache using your file manager. Review exported playlists before sharing them because paths may reveal your account name and directory structure.
 
@@ -271,7 +271,7 @@ Disabling lookup leaves cached images on disk. To clear them, close the player a
 
 ### Report a bug
 
-Search [GitHub Issues](https://github.com/itsryu10/DracoWave/issues) before opening a report. Include the release tag, distribution, desktop, installation method, Python and mpv versions, steps to reproduce, expected result and actual behavior. Redact personal paths, playlist contents and private metadata from logs and screenshots.
+Search [GitHub Issues](https://github.com/itsryu10/DrakoWave/issues) before opening a report. Include the release tag, distribution, desktop, installation method, Python and mpv versions, steps to reproduce, expected result and actual behavior. Redact personal paths, playlist contents and private metadata from logs and screenshots.
 
 ### Run the tests
 
@@ -295,14 +295,14 @@ Planned areas of work, with no scheduled release dates, include
 
 ## Author & Acknowledgments
 
-DracoWave is an independent open-source media player created, designed, developed, and maintained by **itsryu10**.
+DrakoWave is an independent open-source media player created, designed, developed, and maintained by **itsryu10**.
 
 The project reflects the author's vision, creative direction, technical decisions, and commitment to delivering a modern and customizable multimedia experience on Linux.
 
 OpenAI ChatGPT and Codex were used as AI-assisted development tools to support the implementation, optimization, debugging, testing, and documentation of the project.
 
-DracoWave is an independent project and is not officially affiliated with or endorsed by OpenAI.
+DrakoWave is an independent project and is not officially affiliated with or endorsed by OpenAI.
 
 ## License
 
-DracoWave is licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). See [third-party notices](THIRD_PARTY.md) for dependency licenses.
+DrakoWave is licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). See [third-party notices](THIRD_PARTY.md) for dependency licenses.

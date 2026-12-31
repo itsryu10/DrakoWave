@@ -1,4 +1,4 @@
-"""DracoWave playlist storage. Only paths are shared between playlists."""
+"""DrakoWave playlist storage. Only paths are shared between playlists."""
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -87,7 +87,7 @@ class Library:
 
     def export(self, path):
         if path.resolve() in (self.path.resolve(), self.legacy.resolve()):
-            raise ValueError("Scegli un file diverso dagli archivi di DracoWave.")
+            raise ValueError("Scegli un file diverso dagli archivi di DrakoWave.")
         write_json(path, {"items": self.current["items"], "idx": self.current["idx"]})
 
     def suggest(self, prefix="Playlist"):

@@ -358,7 +358,7 @@ class SQLiteLibrary(Library):
         if (target in (self.path.resolve(), self.legacy.resolve(), (root / "settings.json").resolve())
                 or (target.parent == root and target.name.startswith(self.database.name))
                 or any(p.parent == root and p.name.startswith("backup-v1-") for p in target.parents)):
-            raise ValueError("Destinazione riservata agli archivi di DracoWave")
+            raise ValueError("Destinazione riservata agli archivi di DrakoWave")
 
     def _check_json(self, path):
         self._check_destination(path)
@@ -393,7 +393,7 @@ class SQLiteLibrary(Library):
 def main():
     """Offline backup and downgrade, without starting the player or migrating a profile."""
     import argparse
-    parser = argparse.ArgumentParser(description="Backup SQLite o esportazione completa per DracoWave v0.1")
+    parser = argparse.ArgumentParser(description="Backup SQLite o esportazione completa per DrakoWave v0.1")
     parser.add_argument("action", choices=("backup", "export-v1"))
     parser.add_argument("directory", type=Path, help="Cartella contenente library-v2.sqlite3")
     parser.add_argument("destination", type=Path, help="Nuovo file da creare")

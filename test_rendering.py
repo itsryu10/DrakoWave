@@ -71,7 +71,7 @@ class RenderingTests(unittest.TestCase):
         w._loaded = True
         w.p.time_pos, w.p.duration = 15, 60
         w.tray = Mock()
-        w.tray.toolTip.return_value = "DracoWave — " + w.lt.text()
+        w.tray.toolTip.return_value = "DrakoWave — " + w.lt.text()
         w._prog()
         self.bar.sync()
         self.assertEqual(self.bar.sl.value(), 250)

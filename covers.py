@@ -21,7 +21,7 @@ from PIL import Image, ImageOps
 from PyQt6.QtCore import QObject, QTimer, QThreadPool, pyqtSignal
 from PyQt6.QtGui import QImage
 
-CACHE = Path.home() / ".cache/dracowave/covers"
+CACHE = Path.home() / ".cache/drakowave/covers"
 LIMIT = 8 * 1024 * 1024
 UNKNOWN = "Artista sconosciuto"
 
@@ -163,7 +163,7 @@ def read_track(filename, extensions, *, metadata_only=False):
 
 
 def fetch(url):
-    request = Request(url, headers={"User-Agent": "DracoWave/0.1.0-beta (desktop media player)"})
+    request = Request(url, headers={"User-Agent": "DrakoWave/0.2.0-beta-rc1 (desktop media player)"})
     with urlopen(request, timeout=5) as response:
         data = response.read(LIMIT + 1)
         if len(data) > LIMIT:

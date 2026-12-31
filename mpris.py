@@ -8,9 +8,9 @@ class MprisRootAdaptor(QDBusAbstractAdaptor):
     @pyqtSlot()
     def Quit(self): self.p.close()
     @pyqtProperty(str)
-    def Identity(self): return "DracoWave"
+    def Identity(self): return "DrakoWave"
     @pyqtProperty(str)
-    def DesktopEntry(self): return "dracowave"
+    def DesktopEntry(self): return "drakowave"
     @pyqtProperty(bool)
     def CanQuit(self): return True
     @pyqtProperty(bool)

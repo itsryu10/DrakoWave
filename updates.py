@@ -12,10 +12,10 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PyQt6.QtWidgets import QDialog, QLabel, QPushButton, QProgressBar, QTextBrowser, QMessageBox, QVBoxLayout
 
-VERSION = "v0.2.0-beta.rc1"
-REPO = "itsryu10/DracoWave"
+VERSION = "v0.2.0-beta-rc1"
+REPO = "itsryu10/DrakoWave"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
-ROOT = Path.home() / ".local/share/dracowave"
+ROOT = Path.home() / ".local/share/drakowave"
 HERE = Path(__file__).resolve().parent
 LIMIT = 16 * 1024 * 1024
 
@@ -95,7 +95,7 @@ def activate(root, archive, digest, installed):
 class UpdateDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("Aggiornamenti DracoWave")
+        self.setWindowTitle("Aggiornamenti DrakoWave")
         self.resize(460, 340)
         self.network = QNetworkAccessManager(self)
         layout = QVBoxLayout(self)
@@ -128,7 +128,7 @@ class UpdateDialog(QDialog):
         self.progress.setRange(0, 0)
         request = QNetworkRequest(QUrl(url))
         request.setTransferTimeout(15000)
-        request.setRawHeader(b"User-Agent", b"DracoWave")
+        request.setRawHeader(b"User-Agent", b"DrakoWave")
         reply = self.network.get(request)
 
         def progress(done, total):
@@ -184,12 +184,12 @@ class UpdateDialog(QDialog):
         def verified(sig):
             digest = authenticate(self.tag, manifest, sig, HERE / "release.pem")
             self.status.setText("Download…")
-            self.fetch(self.base + "dracowave.zip", lambda data: self.apply(data, digest))
+            self.fetch(self.base + "drakowave.zip", lambda data: self.apply(data, digest))
         self.fetch(self.base + "manifest.sig", verified, 1024)
 
     def apply(self, data, digest):
         activate(ROOT, data, digest, HERE)
-        self.status.setText("Installazione completata. Riavvia DracoWave.")
+        self.status.setText("Installazione completata. Riavvia DrakoWave.")
 
 
 def rollback(root):

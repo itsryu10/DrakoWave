@@ -7,12 +7,12 @@ access or Python environment is needed for the executable.
 From the directory containing the archive and .sha256 file run
 
 ```sh
-sha256sum -c DracoWave-v0.1.0-beta-linux-x86_64.tar.gz.sha256 &&
-tar -xzf DracoWave-v0.1.0-beta-linux-x86_64.tar.gz &&
-cd DracoWave-v0.1.0-beta-linux-x86_64
+sha256sum -c DrakoWave-v0.1.0-beta-linux-x86_64.tar.gz.sha256 &&
+tar -xzf DrakoWave-v0.1.0-beta-linux-x86_64.tar.gz &&
+cd DrakoWave-v0.1.0-beta-linux-x86_64
 ```
 
-Run `./dracowave` directly or run `./install.sh` and open DracoWave
+Run `./drakowave` directly or run `./install.sh` and open DrakoWave
 from the application menu. Sign out and back in if the menu is stale.
 The installer uses ~/.local/bin and the XDG user data directory.
 It refuses to overwrite existing files. Keep this directory.

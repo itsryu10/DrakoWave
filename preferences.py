@@ -1,4 +1,4 @@
-"""DracoWave preferences. Changes are applied to the live player."""
+"""DrakoWave preferences. Changes are applied to the live player."""
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QStackedWidget, QHBoxLayout, QListWidget, QFormLayout, QWidget,
@@ -24,7 +24,7 @@ class Preferences(QDialog):
     def __init__(self, win, path):
         super().__init__(win)
         self.w, self.path, self.data = win, path, win.prefs
-        self.setWindowTitle("DracoWave · Impostazioni")
+        self.setWindowTitle("DrakoWave · Impostazioni")
         layout = QVBoxLayout(self)
         body = QHBoxLayout()
         layout.addLayout(body)

@@ -1,6 +1,6 @@
-# DracoWave v0.1.0-beta — copyright and source access
+# DrakoWave v0.1.0-beta — copyright and source access
 
-Copyright © 2026 DracoWave contributors. DracoWave is distributed under
+Copyright © 2026 DrakoWave contributors. DrakoWave is distributed under
 GPL-3.0-only, without warranty. See LICENSE. The independent components
 retain their original copyrights, license choices and disclaimers.
 
@@ -29,7 +29,7 @@ for collected notices, including NumPy's bundled code and Chromium notices.
 
 ## Source access and outstanding work
 
-The archive includes DracoWave code, tests, artwork and build instructions
+The archive includes DrakoWave code, tests, artwork and build instructions
 in source/. Copy LICENSE and icon.png into that directory before building.
 For a source checkout, use README.md at the repository root.
 

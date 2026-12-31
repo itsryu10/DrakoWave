@@ -1,12 +1,12 @@
-# DracoWave v0.1.0-beta
+# DrakoWave v0.1.0-beta
 
-DracoWave's first public beta is a Linux desktop player for local music and
+DrakoWave's first public beta is a Linux desktop player for local music and
 video. The interface is in Italian.
 
 ## What's included
 
 - Play local files with libmpv, drag in tracks or open a folder.
-- Create, rename, duplicate and export playlists. DracoWave saves the active
+- Create, rename, duplicate and export playlists. DrakoWave saves the active
   list and selected track automatically.
 - Browse embedded artwork, local covers and playlist thumbnails. Online
   artwork lookup is off by default.
@@ -34,4 +34,4 @@ Moving files can leave broken playlist entries. Codec support depends on mpv.
 When reporting an issue, include your distribution, desktop and mpv version.
 Remove personal paths and playlist contents from logs and screenshots.
 
-DracoWave is licensed under GPL-3.0-only.
+DrakoWave is licensed under GPL-3.0-only.

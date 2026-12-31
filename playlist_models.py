@@ -16,7 +16,7 @@ from media_kind import video_stream
 PATH = Qt.ItemDataRole.UserRole
 IDENTITY = PATH.value + 1
 SEARCH = IDENTITY + 1
-MIME = "application/x-dracowave-rows"
+MIME = "application/x-drakowave-rows"
 # These audio formats do not carry a playable video stream.
 AUDIO_ONLY = frozenset({".mp3", ".aac", ".flac", ".wav", ".opus"})
 

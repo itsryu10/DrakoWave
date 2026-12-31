@@ -166,7 +166,7 @@ class PlaylistPanel(QWidget):
             self.win.playlist_changed()
 
     def _export(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Esporta playlist", "DracoWave.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, "Esporta playlist", "DrakoWave.json", "JSON (*.json)")
         if path:
             try:
                 self.win.library.export(Path(path))

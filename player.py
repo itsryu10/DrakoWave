@@ -241,7 +241,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._active_entry_id = None
         self._loading = False
         super().__init__()
-        self.setWindowTitle("DracoWave"); self.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); self.resize(460, 620); self.setMinimumSize(400, 560)
+        self.setWindowTitle("DrakoWave"); self.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); self.resize(460, 620); self.setMinimumSize(400, 560)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
         self._drag = None; self._seek = False; self.library = SQLiteLibrary(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
@@ -284,7 +284,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.updater = None
         if preferences.get("startup_check") is True:
             QTimer.singleShot(0, lambda: self.check_updates(True))
-        self._mpris_bus=QDBusConnection.sessionBus(); self._mpris_ok=bool(self._mpris_bus.isConnected() and self._mpris_bus.registerService("org.mpris.MediaPlayer2.DracoWave")); (MprisRootAdaptor(self),MprisPlayerAdaptor(self),self._mpris_bus.registerObject("/org/mpris/MediaPlayer2",self)) if self._mpris_ok else None; self._last_mpris_state=None
+        self._mpris_bus=QDBusConnection.sessionBus(); self._mpris_ok=bool(self._mpris_bus.isConnected() and self._mpris_bus.registerService("org.mpris.MediaPlayer2.DrakoWave")); (MprisRootAdaptor(self),MprisPlayerAdaptor(self),self._mpris_bus.registerObject("/org/mpris/MediaPlayer2",self)) if self._mpris_ok else None; self._last_mpris_state=None
         self.covers.custom = self.library.collections.artwork
         if self.library.resume and preferences.get("resume", True):
             self._play_current(restore=True, paused=not preferences.get("autoplay", False))
@@ -297,7 +297,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         top = QHBoxLayout(); top.setSpacing(8)
         for color, tip, fn in (("#ff5f57", "Chiudi", self.close), ("#febc2e", "Minimizza", self.showMinimized), ("#28c840", "Massimizza", self._max)):
             b = self._button("", tip, fn); b.setFixedSize(13, 13); b.setStyleSheet(f"QPushButton{{background:{color};border:none;border-radius:6px;}}"); top.addWidget(b)
-        top.addStretch(); self.brand = QLabel("DracoWave"); top.addWidget(self.brand); top.addStretch(); top.addSpacing(55); self.titlebar = QWidget(); self.titlebar.setLayout(top); top.setContentsMargins(0,0,0,0); lay.addWidget(self.titlebar); lay.addSpacing(10)
+        top.addStretch(); self.brand = QLabel("DrakoWave"); top.addWidget(self.brand); top.addStretch(); top.addSpacing(55); self.titlebar = QWidget(); self.titlebar.setLayout(top); top.setContentsMargins(0,0,0,0); lay.addWidget(self.titlebar); lay.addSpacing(10)
         self.stage = QStackedWidget(); self.stage.setMinimumHeight(196)
         cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel("Trascina qui\naudio o video"); self.cov.setFixedSize(COVER, COVER)
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
@@ -541,7 +541,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def open_files(self):
         start=str(Path.home()/"Musica") if (Path.home()/"Musica").exists() else str(Path.home())
-        d=QFileDialog(self,"DracoWave",start); d.setOption(QFileDialog.Option.DontUseNativeDialog,True); d.setFileMode(QFileDialog.FileMode.Directory); d.setOption(QFileDialog.Option.ShowDirsOnly,False)
+        d=QFileDialog(self,"DrakoWave",start); d.setOption(QFileDialog.Option.DontUseNativeDialog,True); d.setFileMode(QFileDialog.FileMode.Directory); d.setOption(QFileDialog.Option.ShowDirsOnly,False)
         if not d.exec(): return
         exts=ALL_EXTS
         files,seen=[],set()
@@ -674,7 +674,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._invalidate_playback()
         self.p.command("stop")
         self.covers.current = None
-        self.lt.setText("DracoWave")
+        self.lt.setText("DrakoWave")
         self.la.clear()
         self.lb.clear()
         self.cov.setText("♪")
@@ -860,7 +860,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             _set_text(self.lr, "-" + fmt(dur - pos))
         if getattr(self, "tray", None):
             title = self.lt.text().strip()
-            tip = f"DracoWave — {title}" if title else "DracoWave"
+            tip = f"DrakoWave — {title}" if title else "DrakoWave"
             if self.tray.toolTip() != tip:
                 self.tray.setToolTip(tip)
 
@@ -900,4 +900,4 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 if __name__ == "__main__":
     # Keep the video widget native without creating opaque Wayland surfaces for its siblings.
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
-    app = QApplication(sys.argv); app.setDesktopFileName("dracowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())
+    app = QApplication(sys.argv); app.setDesktopFileName("drakowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())

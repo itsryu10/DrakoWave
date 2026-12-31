@@ -81,7 +81,7 @@ class VideoWindow(QWidget):
         for i, chapter in enumerate(self.win.p.chapter_list or []):
             self.chapters.addItem(chapter.get("title") or f"Capitolo {i+1}")
         self.chapters.setVisible(self.chapters.count() > 0)
-        self.setWindowTitle("DracoWave · " + self.win.lt.text())
+        self.setWindowTitle("DrakoWave · " + self.win.lt.text())
         self.show()
 
     def sync(self, pos, duration):

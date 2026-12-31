@@ -43,7 +43,7 @@ dist/
 
 # Dati utente, esportazioni e cache
 playlist*.json
-DracoWave.json
+DrakoWave.json
 settings.json
 *.m3u
 *.m3u8
@@ -61,8 +61,11 @@ reports/
 *.swp
 *.pem
 *.key
-/dracowave
+/drakowave
 *.AppImage
 *.exe
 *.tar.gz
 *.zip
+
+DracoWave.json
+/dracowave

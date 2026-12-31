@@ -39,7 +39,7 @@ def cached_track(path, kind):
     except OSError:
         return None
     key = hashlib.sha256(os.fsencode(path)).hexdigest()
-    directory = Path.home() / ".cache/dracowave/catalog" / key[:2]
+    directory = Path.home() / ".cache/drakowave/catalog" / key[:2]
     cache = directory / key
     revision = [stat.st_mtime_ns, stat.st_size]
     try:

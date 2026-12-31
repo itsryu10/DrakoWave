@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=DracoWave
+Name=DrakoWave
 GenericName=Media Player
 GenericName[it]=Lettore multimediale
 Comment=Play local audio and video and manage playlists
 Comment[it]=Riproduci audio e video locali e gestisci le playlist
-Exec=dracowave
-Icon=dracowave
+Exec=drakowave
+Icon=drakowave
 Terminal=false
 Categories=AudioVideo;Player;
 Keywords=Music;Video;Playlist;

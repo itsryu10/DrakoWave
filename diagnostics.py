@@ -82,7 +82,7 @@ class Diagnostics(QDialog):
     def __init__(self, win):
         super().__init__(win)
         self.win = win
-        self.setWindowTitle("DracoWave · Diagnostica multimediale")
+        self.setWindowTitle("DrakoWave · Diagnostica multimediale")
         self.resize(760, 550)
         self.body = QPlainTextEdit()
         self.body.setReadOnly(True)

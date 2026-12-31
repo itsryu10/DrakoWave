@@ -144,7 +144,7 @@ class PlaybackMixin:
             self._loaded = True
             self.video.loaded()
             if getattr(self, "tray", None) and self.tray.isVisible() and self.prefs.get("notifications") and not self._restored_idle:
-                self.tray.showMessage("DracoWave", self.lt.text())
+                self.tray.showMessage("DrakoWave", self.lt.text())
             duration = self.p.duration
             self._short_track = isinstance(duration, (int, float)) and 0 < duration < 5
             if self._resume_target is not None:
