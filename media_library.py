@@ -1,4 +1,6 @@
 """Folder-backed, read-only catalogs independent of playlist editing."""
+from collections import OrderedDict
+from io import BytesIO
 import hashlib
 import json
 import os
@@ -9,9 +11,11 @@ from threading import Event
 from uuid import uuid4
 
 from PyQt6.QtCore import Qt, QSize, QThreadPool, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QLineEdit, QListWidget, QListWidgetItem)
+                             QLineEdit, QListWidget, QListWidgetItem, QStyle,
+                             QStyledItemDelegate, QStyleOptionViewItem)
+from covers import decode, remember
 from media_kind import AUDIO_EXTS, VIDEO_EXTS, inspect_file
 from playback_queue import PlaybackQueue
 
@@ -65,6 +69,89 @@ def cached_track(path, kind):
     return track, duration, image
 
 
+class MusicRows(QStyledItemDelegate):
+    """Only paint requests artwork. Qt also asks for sizes of offscreen rows."""
+    decoded = pyqtSignal(object, object)
+
+    def __init__(self, win, view):
+        super().__init__(view)
+        self.win = win
+        self.icons = OrderedDict()
+        self.pending = set()
+        self.decoded.connect(self.finish)
+
+    def sizeHint(self, option, index):
+        return QSize(0, max(64, option.fontMetrics.height() * 2 + 16))
+
+    def render_icon(self, image, ratio):
+        size = round(48 * ratio)
+        pix = QPixmap(size, size)
+        pix.fill(Qt.GlobalColor.transparent)
+        pix.setDevicePixelRatio(ratio)
+        painter = QPainter(pix)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath()
+        path.addRoundedRect(0, 0, 48, 48, 7, 7)
+        if image is None:
+            painter.fillPath(path, QColor(self.win.th[5]))
+            painter.setPen(QColor(self.win.th[6]))
+            font = painter.font()
+            font.setPixelSize(23)
+            painter.setFont(font)
+            painter.drawText(0, 0, 48, 48, Qt.AlignmentFlag.AlignCenter, "♪")
+        else:
+            painter.setClipPath(path)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            painter.drawImage(path.boundingRect(), image)
+        painter.end()
+        return QIcon(pix)
+
+    def finish(self, key, image):
+        self.pending.discard(key)
+        remember(self.icons, key, self.render_icon(image, key[-1]) if image is not None else None, 256)
+        self.parent().viewport().update()
+
+    def icon(self, path, ratio):
+        covers = self.win.covers
+        custom = covers.custom.get(("track", path))
+        if custom:
+            key = ("custom", custom, ratio)
+            if key not in self.icons and key not in self.pending and len(self.pending) < 12:
+                self.pending.add(key)
+
+                def run():
+                    image = decode(BytesIO(custom))
+                    try:
+                        self.decoded.emit(key, image)
+                    except RuntimeError:
+                        pass
+
+                QThreadPool.globalInstance().start(run)
+            if self.icons.get(key):
+                self.icons.move_to_end(key)
+                return self.icons[key]
+        else:
+            track = covers.get(path)
+            if track and track.image is not None:
+                key = ("image", track.image.cacheKey(), ratio)
+                if key not in self.icons:
+                    remember(self.icons, key, self.render_icon(track.image, ratio), 256)
+                self.icons.move_to_end(key)
+                return self.icons[key]
+        key = ("missing", self.win.th[5:], ratio)
+        if key not in self.icons:
+            remember(self.icons, key, self.render_icon(None, ratio), 256)
+        return self.icons[key]
+
+    def paint(self, painter, option, index):
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.icon = self.icon(index.data(Qt.ItemDataRole.UserRole), painter.device().devicePixelRatioF())
+        opt.decorationSize = QSize(48, 48)
+        opt.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration
+        opt.widget.style().drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+
+
 class Catalog(QWidget):
     batch = pyqtSignal(object, object, bool)
 
@@ -92,10 +179,19 @@ class Catalog(QWidget):
         self.list = QListWidget()
         self.list.setUniformItemSizes(True)
         self.list.setIconSize(QSize(144, 82) if video else QSize(48, 48))
+        if not video:
+            self.list.setItemDelegate(MusicRows(win, self.list))
+            self.list.verticalScrollBar().valueChanged.connect(win.covers.scrolled)
+            win.covers.changed.connect(self.art_changed)
+            self.by_path = {}
         self.list.itemActivated.connect(self.play)
         layout.addWidget(self.list)
         self.batch.connect(self.receive)
         self.hide()
+
+    def art_changed(self, path):
+        if self.isVisible() and path in self.by_path:
+            self.list.update(self.list.indexFromItem(self.by_path[path]))
 
     def scan(self, force=False):
         folders = tuple(self.win.prefs.get(self.key, []))
@@ -104,6 +200,8 @@ class Catalog(QWidget):
         self.snapshot = folders
         self.token.set()
         self.token = token = Event()
+        if not self.video:
+            self.by_path.clear()
         self.list.clear()
         self.status.setText("Scansione…")
         kind = self.kind
@@ -156,9 +254,12 @@ class Catalog(QWidget):
             item = QListWidgetItem(text)
             item.setData(Qt.ItemDataRole.UserRole, path)
             item.setToolTip(path)
-            pix = QPixmap()
-            if image and pix.loadFromData(image):
-                item.setIcon(QIcon(pix))
+            if self.video:
+                pix = QPixmap()
+                if image and pix.loadFromData(image):
+                    item.setIcon(QIcon(pix))
+            else:
+                self.by_path[path] = item
             self.list.addItem(item)
             item.setHidden(self.search.text().casefold() not in text.casefold())
         count = self.list.count()

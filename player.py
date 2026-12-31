@@ -367,6 +367,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def _online_covers(self, enabled):
         save_setting("online_covers", enabled)
         self.covers.enable(enabled)
+        self.navigation.catalogs["Musica"].list.viewport().update()
         self.pl_panel.list.viewport().update()
 
     def _cover_changed(self, path):
