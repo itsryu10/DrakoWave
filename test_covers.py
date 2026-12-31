@@ -203,7 +203,7 @@ class CoverTests(unittest.TestCase):
         c.tracks[c.current] = track
         win = SimpleNamespace(_closing=False, covers=c, lt=player.QLabel(), la=player.QLabel(),
                               lb=player.QLabel(), cov=player.QLabel(), pl_panel=SimpleNamespace(list=player.QListWidget()),
-                              _style_cover=lambda: None, bar=SimpleNamespace(sync=lambda: None), _sync_mpris=lambda: None)
+                              _style_cover=lambda: None, bar=SimpleNamespace(sync=lambda: None), publish_art=lambda pix: None, _sync_mpris=lambda: None)
         player.MediaPlayer._cover_changed(win, c.current)
         self.assertEqual(win.lt.text(), track.title)
         self.assertEqual(win.cov.pixmap().toImage().pixelColor(90, 90), c.get(c.current).image.pixelColor(24, 26))
@@ -272,7 +272,7 @@ class CoverTests(unittest.TestCase):
         win = SimpleNamespace(is_current_row=lambda row: row == 0, th=next(iter(player.THEMES.values())), _closing=False,
                               covers=c, lt=player.QLabel(), la=player.QLabel(), lb=player.QLabel(),
                               cov=player.QLabel(), pl_panel=SimpleNamespace(list=rows),
-                              bar=SimpleNamespace(sync=lambda: None), _sync_mpris=lambda: None)
+                              bar=SimpleNamespace(sync=lambda: None), publish_art=lambda pix: None, _sync_mpris=lambda: None)
         win._style_cover = lambda: player.MediaPlayer._style_cover(win)
         rows.setItemDelegate(player.TrackDelegate(win, rows))
         item = player.QListWidgetItem()

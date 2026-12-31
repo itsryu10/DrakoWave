@@ -800,7 +800,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def toggle_rep(self):
         self.rep = not self.rep
-        self.p.loop_file = "inf" if self.rep else "no"
+        self.p.loop_file = "inf" if self.rep and not self._playing_video else "no"
         self.br.setToolTip("Ripeti brano (attivo)" if self.rep else "Ripeti brano (off)")
         self._style_toggle(self.br, self.bar.br, self.rep)
     def _seek_to_val(self, val):

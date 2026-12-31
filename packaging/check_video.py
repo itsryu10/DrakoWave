@@ -123,6 +123,20 @@ def check(root):
             w.video.reveal()
             QTest.qWait(120)
             w.video.grab().save(str(Path(sys.argv[1]).with_name("video.png")))
+        w.toggle_rep()
+        window.full()
+        w._seek_to_val(960)
+        w.p.pause = False
+        for _ in range(40):
+            QTest.qWait(100)
+            if not w.has_session:
+                break
+        print("EOF", w.p.time_pos, w.p.loop_file, w.has_session, window.isVisible(), window.isFullScreen())
+        QTest.qWait(1700)
+        assert not window.isVisible() and not window.isFullScreen()
+        assert not w.has_session and w.navigation.active == "Video"
+        assert player.settings.read(player.SETTINGS_PATH).get("video_geometry")
+        print("Fullscreen EOF with repeat and saved geometry OK")
     finally:
         w.close()
 

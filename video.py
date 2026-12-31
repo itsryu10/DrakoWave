@@ -4,6 +4,9 @@ from PyQt6.QtGui import QShortcut, QKeySequence, QColor
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QComboBox, QSlider, QPushButton, QGraphicsOpacityEffect, QApplication, QSizePolicy)
 import mpv
+import settings
+from pathlib import Path
+from PyQt6.QtCore import QByteArray
 from PyQt6.QtCore import QTimer, pyqtSignal, QEvent, QPropertyAnimation
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 
@@ -97,6 +100,10 @@ class VideoWindow(QWidget):
         self.win, self.fmt = win, fmt
         self.setMinimumSize(480, 270)
         self.resize(960, 540)
+        self.settings_path = Path.home() / ".config/beatframe/settings.json"
+        saved = win.prefs.get("video_geometry")
+        if isinstance(saved, str) and len(saved) < 1024:
+            self.restoreGeometry(QByteArray.fromBase64(saved.encode()))
         # Keep the GL surface independent of the overlay's visibility and size.
         win.vw.setParent(self)
         self.controls = QWidget(self, objectName="transport")
@@ -184,7 +191,12 @@ class VideoWindow(QWidget):
         if self.subs.count() > 1 and self.win.p.sub_pos != position:
             self.win.p.sub_pos = position
 
+    def remember(self):
+        if not self.isFullScreen() and not self.isMinimized():
+            settings.save(self.settings_path, "video_geometry", bytes(self.saveGeometry().toBase64()).decode())
+
     def hideEvent(self, event):
+        self.remember()
         self.idle.stop()
         self.fade.stop()
         if not self.win._closing and hasattr(self.win, "p"):
@@ -267,6 +279,7 @@ class VideoWindow(QWidget):
         if self.isFullScreen():
             self.exit_full()
             return
+        self.remember()
         self.previous_state = self.windowState()
         self.win.p.video_aspect_override = "-1"
         self.showFullScreen()
@@ -284,7 +297,10 @@ class VideoWindow(QWidget):
                 t["type"] == "video" and not t.get("albumart") and not t.get("image")
                 for t in tracks):
             self.hide()
+            self.win.p.loop_file = "inf" if self.win.rep else "no"
             return
+        self.win._playing_video = True
+        self.win.p.loop_file = "no"
         for box, kind in ((self.audio, "audio"), (self.subs, "sub")):
             box.clear()
             box.addItem("Audio automatico" if kind == "audio" else "Senza sottotitoli",

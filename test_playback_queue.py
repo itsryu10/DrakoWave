@@ -63,10 +63,11 @@ class PlaybackTests(unittest.TestCase):
         self.assertTrue(w.video.isVisible())
         w.p.track_list = [{"type": "video", "albumart": True}]
         self.event(self.end.EOF)
-        self.assertEqual(w.queue.index, 0)
+        self.assertEqual(w.queue.index, 2)
+        self.assertFalse(w.has_session)
         self.assertFalse(w.video.isVisible())
         w.prev()
-        self.assertEqual(w.queue.index, 2)
+        self.assertEqual(w.queue.index, 1)
 
     def test_stale_events_and_repeat(self):
         w = self.w

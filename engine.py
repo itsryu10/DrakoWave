@@ -112,7 +112,12 @@ class PlaybackMixin:
         self.p.pause = not self._resume_play
         self.bplay.setText("⏸" if self._resume_play else "▶")
 
+    _playing_video = False
+
     def _invalidate_playback(self):
+        self._playing_video = False
+        if self.video.isFullScreen():
+            self.video.exit_full()
         self.video.hide()
         self._resume_target = None
         self._restored_idle = False
@@ -160,6 +165,11 @@ class PlaybackMixin:
             return
 
         if reason == mpv.MpvEventEndFile.EOF and self._loaded and not self._restored_idle:
+            if self._playing_video:
+                self.stop_playback()
+                if self.expanded and self.navigation.active != "Dispositivi":
+                    self.navigation.open("Video")
+                return
             self.record_listen(eof=True)
 
         # No automatic advance while preparing a paused startup frame, even on EOF.
