@@ -421,3 +421,43 @@ class RenderingTests(unittest.TestCase):
         self.assertIn("profilo 8", hdr(source))
         self.assertIn("HDR10+", hdr(source))
         self.assertIn("PQ", hdr(source))
+
+    def test_player_row_clearance(self):
+        w = self.win
+        w.show()
+        for expanded in (False, True):
+            w.expanded = expanded
+            for skin in player.THEMES:
+                w._on_theme_changed(skin)
+                for size in ((1, 1), (1024, 800), (1440, 960), (760, 640)):
+                    w.resize(*size)
+                    for title in ("Song", "Long title " * 30, "字" * 4096 + "\nSecond line"):
+                        with self.subTest(expanded=expanded, skin=skin, size=size, length=len(title)):
+                            w.lt.setText(title)
+                            w.la.setText(title)
+                            self.app.processEvents()
+                            if skin == "barra":
+                                b = w.bar
+                                b.sync()
+                                self.assertLess(b.cov.geometry().right(), b.lt.x())
+                                self.assertEqual(b.lt.toolTip(), title)
+                                rows = [b.lt, b.la, b.sl, b.times]
+                            else:
+                                self.assertEqual(w.lt.text(), title)
+                                self.assertEqual(w.lt.toolTip(), title)
+                                shown = player.QLabel.text(w.lt)
+                                self.assertNotIn("\n", shown)
+                                if title == "Song":
+                                    self.assertEqual(shown, title)
+                                else:
+                                    self.assertTrue(shown.endswith("…"))
+                                rows = [w.cov, w.lt, w.la, w.lb, w.sl, w.le, w.dial, w.vs, w.bo]
+                            bottom = -4
+                            for widget in rows:
+                                if widget.isHidden():
+                                    continue
+                                self.assertTrue(widget.isVisible())
+                                y = widget.mapTo(w, widget.rect().topLeft()).y()
+                                self.assertGreaterEqual(y - bottom, 4)
+                                bottom = y + widget.height()
+                                self.assertLessEqual(bottom, w.height())

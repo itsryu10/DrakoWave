@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.2-beta RC1
+
+- Keep artwork, metadata, transport and volume separate on resize. Add layout regression coverage across all skins.
+- Include offline phone names, separate volume browsing, access diagnostics and opt-in dependency installation.
+- Verify MPRIS artwork on an isolated bus. See [release notes](RELEASE-v0.2.2-beta-rc1.md).
+
 ## v0.2.1-beta RC1
 
 - Prevent opaque native siblings during video initialization and style menu popups.

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="RELEASE-v0.2.1-beta-rc1.md"><img src="https://img.shields.io/badge/version-v0.2.1--beta--rc1-7957d5" alt="Version v0.2.1-beta-rc1"></a>
+  <a href="RELEASE-v0.2.2-beta-rc1.md"><img src="https://img.shields.io/badge/version-v0.2.2--beta--rc1-7957d5" alt="Version v0.2.2-beta-rc1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-238636" alt="License GPL-3.0-only"></a>
   <img src="https://img.shields.io/badge/Linux-x86__64-30363d?logo=linux&amp;logoColor=white" alt="Linux x86-64">
   <img src="https://img.shields.io/badge/Python-3.14-3776ab?logo=python&amp;logoColor=white" alt="Python 3.14">
@@ -18,11 +18,13 @@
 DrakoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
 
 > [!IMPORTANT]
-> **Source-only prerelease.** AppImage is planned for the first Stable release. [Installation and rollback](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.1-beta-rc1.md)
+> **Source-only prerelease.** AppImage is planned for the first Stable release. [Installation and rollback](INSTALL.md) · [Release notes](RELEASE-v0.2.2-beta-rc1.md)
 
 [Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
 
-## Source candidate v0.2.1-beta RC1
+## Source candidate v0.2.2-beta RC1
+
+Long titles and artist names fit on one line. Hover over the text to read the full metadata. The player reserves space for the cover, playback controls and volume as the window changes size.
 
 Use **LISTA** (Ctrl+L) to switch between the compact player and the library. **Home** opens in extended mode with playlist cards, tagged albums, video previews and library totals. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/drakowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Drag the video to move its frameless window or drag an edge to resize. Double-click or press F for full screen with the original aspect ratio. Esc restores the previous window and aspect preference. Move the pointer to reveal the skin-matched controls. The overlay and pointer fade from view after about three idle seconds. Text subtitles move above the overlay while it is visible.
 
@@ -36,7 +38,7 @@ Automatic installation is disabled. See [installation and recovery](INSTALL.md) 
 
 ### Phones and tablets
 
-Open **Dispositivi** to search Music and Video separately. Unlock the device, authorize the computer and select file transfer on Android. DrakoWave checks USB every 1.5 seconds and attempts a private read-only mount if no matching desktop mount exists. On iOS, confirm Trust on the device. Use **Aggiorna** to retry. DrakoWave scans accessible GVfs or KIO FUSE MTP/AFC directories and recognized ifuse, jmtpfs or simple-mtpfs mounts. USB product strings appear when available. A USB connection alone may provide no readable files. iOS exposes only authorized folders. Protected content and private app storage remain unavailable.
+Open **Dispositivi** to search Music and Video separately. Unlock the device, authorize the computer and select file transfer on Android. DrakoWave checks USB every 1.5 seconds and attempts a private read-only mount if no matching desktop mount exists. On iOS, confirm Trust on the device. Use **Aggiorna** to retry. DrakoWave scans accessible GVfs or KIO FUSE MTP/AFC directories and recognized ifuse, jmtpfs or simple-mtpfs mounts. Known product identifiers resolve to commercial names offline. Select a volume to browse it separately. A USB connection alone may provide no readable files. iOS exposes only authorized folders. Protected content and private app storage remain unavailable.
 
 The browser reads files in place, loads metadata and previews asynchronously and stops playback when the mount disappears. A temporary playback queue keeps the previous music session in SQLite. There are no device write actions. Physical phone compatibility remains unverified.
 
@@ -65,7 +67,7 @@ DrakoWave recognizes the following file extensions when adding media. Playback d
 
 ### Tested media
 
-Live tests used synthetic H.264/AAC MKV and 10-bit HEVC 4K at 59.94 fps on a Radeon RX 9070 XT. Silent FLAC reached PipeWire. The [release notes](RELEASE-v0.2.1-beta-rc1.md) distinguish decoder checks from displayed frames and hardware verification.
+Earlier live tests used synthetic H.264/AAC MKV and 10-bit HEVC 4K at 59.94 fps on a Radeon RX 9070 XT. Silent FLAC reached PipeWire. The [release notes](RELEASE-v0.2.1-beta-rc1.md) distinguish decoder checks from displayed frames and hardware verification.
 
 ## Screenshots
 

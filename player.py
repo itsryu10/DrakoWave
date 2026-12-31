@@ -126,6 +126,35 @@ class TrackDelegate(QStyledItemDelegate):
             p.drawText(QRect(x, r.top() + y, w, 18), Qt.AlignmentFlag.AlignVCenter, p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, w))
         p.restore()
 
+class TrackLabel(QLabel):
+    """Keep full metadata for MPRIS and the tray while displaying one line."""
+    def __init__(self, value):
+        super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setMinimumWidth(1)
+        self.setText(value)
+
+    def setText(self, value):
+        self._full = value
+        self.setToolTip(value)
+        self.refresh()
+
+    def text(self):
+        return self._full
+
+    def clear(self):
+        self.setText("")
+
+    def refresh(self):
+        line = " ".join(self._full.splitlines())
+        super().setText(self.fontMetrics().elidedText(
+            line, Qt.TextElideMode.ElideRight, self.contentsRect().width()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.refresh()
+
+
 class Dial(QWidget):
     def __init__(self, win):
         super().__init__(); self.win = win; self.wheel = False; self.fill = QColor(0, 0, 0, 0)
@@ -160,7 +189,7 @@ class BarView(QWidget):
         h = QHBoxLayout(self); h.setContentsMargins(16, 14, 18, 14); h.setSpacing(18)
         self.cov = QLabel(); self.cov.setFixedSize(150, 150); self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); h.addWidget(self.cov, alignment=Qt.AlignmentFlag.AlignTop)
         mid = QVBoxLayout(); mid.setSpacing(4); self.lt = QLabel(); self.la = QLabel()
-        for l in (self.lt, self.la): l.setMinimumWidth(1); mid.addWidget(l)
+        for l in (self.lt, self.la): l.setTextFormat(Qt.TextFormat.PlainText); l.setMinimumWidth(1); mid.addWidget(l)
         self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); mid.addStretch(); mid.addWidget(self.sl)
         self.times = QLabel(); mid.addWidget(self.times); mid.addStretch(); h.addLayout(mid, stretch=1)
         right = QVBoxLayout(); right.setSpacing(8)
@@ -193,10 +222,10 @@ class BarView(QWidget):
         if self.isHidden(): return
         for mine, src in ((self.lt, w.lt), (self.la, w.la)):
             text = src.text()
-            width = max(120, mine.width())
+            width = mine.contentsRect().width()
             key = (text, width, mine.font(), mine.logicalDpiX())
             if self._label_keys.get(mine) != key:
-                _set_text(mine, mine.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, width))
+                _set_text(mine, mine.fontMetrics().elidedText(" ".join(text.splitlines()), Qt.TextElideMode.ElideRight, width))
                 if mine.toolTip() != text:
                     mine.setToolTip(text)
                 self._label_keys[mine] = key
@@ -307,9 +336,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
         self.vw = VideoSurface()
         lay.addWidget(self.stage, stretch=1)
-        self.lt = QLabel("Nessun file"); self.la = QLabel("Apri o trascina un file"); self.lb = QLabel("")
+        self.lt = TrackLabel("Nessun file"); self.la = TrackLabel("Apri o trascina un file"); self.lb = TrackLabel("")
         for l in (self.lt, self.la, self.lb): l.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.addWidget(l)
-        self.lt.setWordWrap(True)
         self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); self.sl.installEventFilter(self); self.sl.setToolTip("Avanzamento")
         self.sl.sliderPressed.connect(lambda: setattr(self, "_seek", True)); self.sl.sliderMoved.connect(self._seek_to_val); self.sl.sliderReleased.connect(self._seek_rel); lay.addWidget(self.sl)
         times = QHBoxLayout(); self.le = QLabel("0:00"); self.lr = QLabel("-0:00"); times.addWidget(self.le); times.addStretch(); times.addWidget(self.lr); lay.addLayout(times)
@@ -479,8 +507,19 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self.navigation.resize()
 
     def _fit(self):
+        for label in (self.lt, self.la, self.lb):
+            label.refresh()
+        # Include the extended navigation and the actual styled row heights.
+        self.ensurePolished()
+        minimum = self.root_view.minimumSizeHint().height()
+        if self.theme_mode == "barra":
+            minimum = self.bar.minimumSizeHint().height()
         if self.expanded:
-            self.setMinimumSize(742, 740 if self.dial.wheel else 630)
+            margins = self.centralWidget().layout().contentsMargins()
+            minimum += margins.top() + margins.bottom()
+            minimum += self.titlebar.sizeHint().height() + self.navigation.rail.sizeHint().height()
+        if self.expanded:
+            self.setMinimumSize(742, max(minimum, 740 if self.dial.wheel else 630))
             if not self.isMaximized():
                 self.resize(*self.extent)
             self.navigation.resize()
@@ -489,7 +528,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
                 self.showNormal()
             size = {"barra": (820, 180), "ipod_classic": (340, 752),
                     "ipod_nano": (252, 688), "vetro": (420, 620)}[self.theme_mode]
-            self.setMinimumSize(*size)
+            self.setMinimumSize(size[0], max(minimum, size[1]))
             self.resize(*size)
 
     def _on_theme_changed(self, mode):

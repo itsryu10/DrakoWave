@@ -8,7 +8,7 @@ Use a graphical Linux desktop with OpenGL, audio output, Python with venv and pi
 
 ## Install for one user
 
-Download and extract the RC1 source from [GitHub](https://github.com/itsryu10/DrakoWave/releases/tag/v0.2.1-beta-rc1). Open the extracted directory. If you have an earlier installation, close it and [back up your profile](README.md#back-up-your-playlists) first.
+Download and extract the RC1 source from [GitHub](https://github.com/itsryu10/DrakoWave/releases/tag/v0.2.2-beta-rc1). Open the extracted directory. If you have an earlier installation, close it and [back up your profile](README.md#back-up-your-playlists) first.
 
 ```bash
 python -m venv .venv

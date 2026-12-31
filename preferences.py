@@ -140,7 +140,7 @@ class Preferences(QDialog):
         self.form.addRow(QLabel("Ctrl+I   Diagnostica\nCtrl+L   Lista     Ctrl+F   Cerca     Ctrl+,   Impostazioni\n"
                                 "Invio   Riproduci     Canc   Rimuovi\nVideo     F   Schermo intero     Spazio   Play / pausa"))
         self.page("Aggiornamenti")
-        self.form.addRow("Versione installata", QLabel("v0.2.1-beta RC1"))
+        self.form.addRow("Versione installata", QLabel("v0.2.2-beta RC1"))
         self.button("Controlla aggiornamenti", self.check_updates)
         self.check("Controlla aggiornamenti all’avvio", "startup_check")
         self.choice("Canale", "beta_channel", {"Stable": False, "Beta": True}, False)
