@@ -8,14 +8,32 @@ printf '1\n00:00:00,000 --> 00:00:08,000\nDracoWave\n' > "$HOME/sub.srt"
 ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i anullsrc -i "$HOME/sub.srt" -map 0:v -map 1:a -map 1:a -map 2:s -t 25 "$HOME/test.mkv"
 ffmpeg -v error -f lavfi -i anullsrc -t 60 "$HOME/test.wav"
 ffmpeg -v error -i "$HOME/test.wav" -i icon.png -map 0:a -map 1:v -c:a aac -c:v png -disposition:v attached_pic "$HOME/art.mp4"
+# Only the player and test client need this bus. Do not autostart KDE services.
+cat > "$sandbox/bus.conf" <<'XML'
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=/tmp</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow own="*"/>
+    <allow send_destination="*"/>
+    <allow receive_sender="*"/>
+  </policy>
+</busconfig>
+XML
 for backend in wayland xcb; do
-QT_QPA_PLATFORM=$backend DBUS_SESSION_BUS_ADDRESS=disabled: timeout 35 .venv/bin/python -u - <<'PY'
-import player,os
+QT_QPA_PLATFORM=$backend timeout 45 dbus-run-session --config-file="$sandbox/bus.conf" -- .venv/bin/python -u - <<'PY'
+import player,os,subprocess
 from pathlib import Path
 from PyQt6.QtTest import QTest
 qt=player.Qt
 player.configure_graphics()
 a=player.QApplication([])
+from unittest.mock import patch
+isolate = patch("phones.usb", return_value={})
+isolate.start()
+patch("phones.mounts", return_value={}).start()
+patch("phones.Phones.desktop_roots", return_value=set()).start()
 w=player.MediaPlayer()
 w.navigation.catalogs["Dispositivi"].timer.stop()
 w.show()
@@ -89,6 +107,17 @@ w.play_i(2)
 wait(1400)
 
 assert not w.video.isVisible() and w.playing
+assert w._mpris_ok
+query = subprocess.Popen(["gdbus", "call", "--session", "--dest", "org.mpris.MediaPlayer2.DrakoWave",
+                          "--object-path", "/org/mpris/MediaPlayer2", "--method",
+                          "org.freedesktop.DBus.Properties.Get", "org.mpris.MediaPlayer2.Player",
+                          "Metadata"], stdout=subprocess.PIPE)
+for _ in range(100):
+ if query.poll() is not None: break
+ wait(20)
+metadata = query.communicate(timeout=1)[0]
+assert b"mpris:artUrl" in metadata and w._art_url.encode() in metadata, metadata
+print("MPRIS artwork OK")
 w.play_i(0)
 wait(1500)
 assert w.p.time_pos>0 and not w.video.isVisible()
