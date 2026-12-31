@@ -18,11 +18,11 @@
 DrakoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
 
 > [!IMPORTANT]
-> **Private RC1 candidate.** The AppImage is intended as the primary download after release review. [Launch and rollback guide](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md).
+> **RC1 source available. Binary distribution pending.** The AppImage is intended as the primary download after release review. [Launch and rollback guide](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md).
 
 [Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
 
-## Local candidate v0.2.0-beta RC1
+## Source candidate v0.2.0-beta RC1
 
 Use **LISTA** (Ctrl+L) to switch between the compact player and the library. **Home** opens in extended mode with playlist cards, tagged albums, video previews and library totals. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/drakowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Drag the video to move its frameless window or drag an edge to resize. Double-click or press F for full screen with the original aspect ratio. Esc restores the previous window and aspect preference. Move the pointer to reveal the skin-matched controls. The overlay and pointer fade from view after about three idle seconds. Text subtitles move above the overlay while it is visible.
 
@@ -71,7 +71,7 @@ The table covers source builds. For AppImage requirements see [INSTALL.md](INSTA
 
 ## Installation
 
-Start with the [AppImage guide](INSTALL.md). The following instructions cover building from source once the RC1 tag is published.
+Start with the [AppImage guide](INSTALL.md). The following instructions cover the source on main. The RC1 release tag is pending.
 
 Use a terminal on an up-to-date CachyOS or Arch Linux desktop. Run commands as your normal user. Only system package installation needs `sudo`. The examples use Bash and `~` means your home directory.
 
@@ -87,21 +87,15 @@ Choose **one** method. Both should leave your terminal in the folder containing 
 
 **Download a ZIP from GitHub**
 
-1. Open [DrakoWave releases](https://github.com/itsryu10/DrakoWave/releases) and select **v0.2.0-beta-rc1**.
-2. Under **Assets**, download **Source code (zip)**.
-3. Extract the archive using your file manager. Open the extracted folder containing `player.py`, right-click an empty area and choose **Open in Terminal**.
+1. Download the [main source ZIP](https://github.com/itsryu10/DrakoWave/archive/refs/heads/main.zip).
+2. Extract it and open the directory containing `player.py` in a terminal.
 
-**Clone the release with Git**
+**Clone the source with Git**
 
 ```bash
-sudo pacman -S --needed git
-cd "$HOME"
 git clone https://github.com/itsryu10/DrakoWave.git
 cd DrakoWave
-git switch --detach v0.2.0-beta-rc1
 ```
-
-Git’s detached HEAD message is expected when selecting a release tag.
 
 ### 3. Create a virtual environment and run DrakoWave
 

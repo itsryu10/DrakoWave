@@ -1,9 +1,11 @@
 # DrakoWave v0.2.0-beta RC1
 
-Private release draft covering changes since v0.1.0-beta. The approved dragon logo appears on Home and in About. A text-free variant serves small desktop and tray icons.
+Release notes covering changes since v0.1.0-beta. The approved dragon logo appears on Home and in About. A text-free variant serves small desktop and tray icons.
 
-![Extended Home with a synthetic video](docs/home.png)
-![Blue test frame after seeking, with subtitles and track selectors](docs/video.png)
+![DrakoWave logo](https://raw.githubusercontent.com/itsryu10/DrakoWave/d08dde88c7b5554cf6c8d54950bb393afdd47655/icon.png)
+
+![Extended Home with a synthetic video](https://raw.githubusercontent.com/itsryu10/DrakoWave/d08dde88c7b5554cf6c8d54950bb393afdd47655/docs/home.png)
+![Blue test frame after seeking, with subtitles and track selectors](https://raw.githubusercontent.com/itsryu10/DrakoWave/d08dde88c7b5554cf6c8d54950bb393afdd47655/docs/video.png)
 
 ## Browse and organize
 
@@ -16,7 +18,7 @@ Private release draft covering changes since v0.1.0-beta. The approved dragon lo
 - SQLite preserves named playlists, item order, duplicates, playback queue,
   custom artwork and resume points. Search metadata, select multiple rows,
   reorder by dragging and copy tracks across playlists. Migration keeps the
-  original JSON files. See [backup and recovery](README.md#back-up-your-playlists).
+  original JSON files. See [backup and recovery](https://github.com/itsryu10/DrakoWave/blob/main/README.md#back-up-your-playlists).
 - Music rows load artwork asynchronously with placeholders and caching.
   Online lookups require permission. Catalog previews and bounded Home
   selections reduce repeated work when browsing.
@@ -33,9 +35,9 @@ Private release draft covering changes since v0.1.0-beta. The approved dragon lo
   gapless settings and optional passthrough. Video settings include hardware
   decoding, synchronization and tone mapping. Ctrl+I opens live diagnostics.
   Desktop controls include MPRIS and the system tray.
-- Stable and Beta discovery remain available after the repository rename.
+- Stable and Beta discovery remain available in Settings.
   Automatic AppImage installation is disabled pending trusted signatures.
-  Follow the [AppImage guide](INSTALL.md) for download, launch, integration,
+  Follow the [AppImage guide](https://github.com/itsryu10/DrakoWave/blob/main/INSTALL.md) for download, launch, integration,
   troubleshooting and manual rollback.
 
 ## Verification and limits
@@ -63,9 +65,32 @@ operation across hardware are unverified.
 The private AppImage started on Wayland and XWayland. In isolated sessions,
 MPRIS reported Paused, Playing and Paused again after restoring a test profile.
 
-The private AppImage contains CPU-specific dependencies. Other distributions,
-older CPUs, Gear Lever and AppImageLauncher remain untested. Distribution is
-blocked by the [binary dependency review](THIRD_PARTY.md) and author testing.
+## Installation and requirements
+
+The binary is pending [dependency clearance](https://github.com/itsryu10/DrakoWave/blob/main/THIRD_PARTY.md). These instructions
+apply once the assets are available. The tested build targets x86-64-v4 Linux
+with glibc 2.44 or newer, working OpenGL drivers and audio output. Other
+distributions, older CPUs, Gear Lever and AppImageLauncher remain unverified.
+
+Download the AppImage and its .sha256 file together from the release assets.
+Check the publisher independently. With the player closed, back up
+`~/.config/beatframe` and keep the previous version. Verify the download first.
+
+```bash
+sha256sum -c DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage.sha256
+```
+
+After a successful check, import the file into a compatible AppImage manager,
+choose a permanent location and confirm menu integration. Alternatively,
+launch directly as your normal user.
+
+```bash
+chmod +x DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage
+./DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage
+```
+
+If FUSE mounting fails, try `--appimage-extract-and-run`. To remove integration,
+use the same manager. Restore the matching profile backup before downgrading.
 
 GPL-3.0-only. Created by itsryu10 with development assistance from OpenAI
 ChatGPT and Codex.
