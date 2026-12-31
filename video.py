@@ -3,6 +3,55 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QShortcut, QKeySequence, QColor
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QComboBox, QSlider, QPushButton)
+import mpv
+from PyQt6.QtCore import QTimer, pyqtSignal
+from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+
+
+class VideoSurface(QOpenGLWidget):
+    frame = pyqtSignal()
+    renderer = None
+    engine = None
+
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+        self.frame.connect(self.update, Qt.ConnectionType.QueuedConnection)
+
+    def initializeGL(self):
+        if self.engine is None:
+            return
+        context = self.context()
+        self.proc = mpv.MpvGlGetProcAddressFn(
+            lambda _, name: int(context.getProcAddress(name) or 0))
+        self.renderer = mpv.MpvRenderContext(
+            self.engine, "opengl", opengl_init_params={"get_proc_address": self.proc})
+        self.renderer.update_cb = self.frame.emit
+        context.aboutToBeDestroyed.connect(self.release)
+
+    def paintGL(self):
+        if self.renderer:
+            ratio = self.devicePixelRatioF()
+            self.renderer.render(flip_y=True, opengl_fbo=dict(
+                fbo=self.defaultFramebufferObject(), w=round(self.width()*ratio),
+                h=round(self.height()*ratio)))
+
+    def release(self):
+        if self.renderer:
+            self.makeCurrent()
+            self.renderer.update_cb = None
+            self.renderer.free()
+            self.renderer = None
+            self.doneCurrent()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.window().full()
+
+    def mouseMoveEvent(self, event):
+        self.window().reveal()
+
+
 
 
 class VideoWindow(QWidget):
@@ -17,6 +66,11 @@ class VideoWindow(QWidget):
         self.seek = QSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 1000)
         self.seek.sliderReleased.connect(lambda: win._seek_to_val(self.seek.value()))
+        self.controls = QWidget()
+        layout.addWidget(self.controls)
+        layout = QVBoxLayout(self.controls)
+        self.idle = QTimer(self, singleShot=True, interval=2800)
+        self.idle.timeout.connect(self.conceal)
         layout.addWidget(self.seek)
         row = QHBoxLayout()
         layout.addLayout(row)
@@ -58,6 +112,14 @@ class VideoWindow(QWidget):
                            f"QPushButton{{background:{w.th[5]};color:{w.th[6]};padding:8px;border-radius:6px}}")
         self.seek.setStyleSheet(w.sl.styleSheet())
 
+    def conceal(self):
+        if self.win.vw.underMouse() and not any(b.view().isVisible() for b in (self.audio, self.subs, self.chapters)):
+            self.controls.hide()
+
+    def reveal(self):
+        self.controls.show()
+        self.idle.start()
+
     def full(self):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
 
@@ -83,6 +145,7 @@ class VideoWindow(QWidget):
         self.chapters.setVisible(self.chapters.count() > 0)
         self.setWindowTitle("DrakoWave · " + self.win.lt.text())
         self.show()
+        self.reveal()
 
     def sync(self, pos, duration):
         if self.isVisible():

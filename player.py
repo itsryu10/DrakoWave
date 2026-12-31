@@ -3,7 +3,7 @@ from engine import PlaybackMixin
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
 import settings
 from themes import THEMES, LEGACY, palette
-from video import VideoWindow
+from video import VideoWindow, VideoSurface
 from tray import TrayMixin
 import math
 import time
@@ -301,7 +301,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.stage = QStackedWidget(); self.stage.setMinimumHeight(196)
         cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel("Trascina qui\naudio o video"); self.cov.setFixedSize(COVER, COVER)
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
-        self.vw = QWidget(); self.vw.setAttribute(Qt.WidgetAttribute.WA_DontCreateNativeAncestors); self.vw.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+        self.vw = VideoSurface()
         lay.addWidget(self.stage, stretch=1)
         self.lt = QLabel("Nessun file"); self.la = QLabel("Apri o trascina un file"); self.lb = QLabel("")
         for l in (self.lt, self.la, self.lb): l.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.addWidget(l)
@@ -896,8 +896,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.tmr.stop()
         self._invalidate_playback()
         if getattr(self, "tray", None): self.tray.hide()
+        self.vw.release()
         self.p.terminate(); super().closeEvent(e)
 if __name__ == "__main__":
-    # Keep the video widget native without creating opaque Wayland surfaces for its siblings.
-    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
     app = QApplication(sys.argv); app.setDesktopFileName("drakowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())

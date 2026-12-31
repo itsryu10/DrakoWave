@@ -17,7 +17,12 @@ CHECKPOINT_SECONDS = 10
 class PlaybackMixin:
     def _mpv(self):
         locale.setlocale(locale.LC_NUMERIC, "C")
-        self.p = mpv.MPV(wid=str(int(self.vw.winId())), vo="gpu", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
+        self.p = mpv.MPV(vo="libmpv", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
+        from PyQt6.QtWidgets import QApplication
+        if QApplication.platformName() in ("wayland", "xcb", "wayland-egl"):
+            # Create the render context before the first load, even for a hidden window.
+            self.vw.engine = self.p
+            self.vw.grabFramebuffer()
         self.p.volume = 80
         from preferences import apply_engine
         for key in ("gapless_audio", "audio_spdif", "target_trc", "tone_mapping", "video_sync", "audio_device", "normalize", "bass", "mid", "high", "replaygain", "hwdec", "video_aspect_override", "sub_visibility", "alang", "slang"):
