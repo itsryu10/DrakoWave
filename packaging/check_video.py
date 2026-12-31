@@ -58,6 +58,9 @@ def check(root):
                 QTest.mouseDClick(w.vw, Qt.MouseButton.LeftButton)
         if len(sys.argv) > 1:
             w.grab().save(sys.argv[1])
+            w.video.reveal()
+            QTest.qWait(120)
+            w.video.grab().save(str(Path(sys.argv[1]).with_name("video.png")))
     finally:
         w.close()
 
