@@ -135,7 +135,7 @@ class Phones:
         if self.closed.is_set():
             return
         private = {item[0] for item in self.owned.values()}
-        if any(record[1] == kind and path not in private
+        if any(record[1] == kind and path not in private and path.is_dir()
                for path, record in mounts().items()) or self.desktop_roots(kind):
             return
         path = Path(tempfile.mkdtemp(prefix="drakowave-", dir=self.runtime))
@@ -185,7 +185,7 @@ class Phones:
                     self.release(key)
             private = {item[0] for item in self.owned.values()}
             roots = {p: kind for p, (_, kind, _) in table.items()
-                     if kind and p not in private and p not in retired}
+                     if kind and p not in private and p not in retired and p.is_dir()}
             for kind in ("ios", "mtp"):
                 roots.update(dict.fromkeys(self.desktop_roots(kind), kind))
             self.models = {k: v for k, v in self.models.items() if k in devices and not retry}

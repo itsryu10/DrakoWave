@@ -124,3 +124,11 @@ class PhoneTests(unittest.TestCase):
         del self.devices["ios", "a", "1"]
         self.assertEqual(len(self.manager.poll()[0]), 1)
         self.assertIn("iPhone 16", next(iter(self.manager.volumes.values())))
+
+    def test_stale_desktop_volume_does_not_block_reconnect(self):
+        stale = self.manager.runtime / "stale"
+        self.table[stale] = ("old", "mtp", True)
+        root, = self.manager.poll()[0]
+        self.assertNotEqual(stale, root)
+        self.manager.close()
+        self.assertIn(stale, self.table)

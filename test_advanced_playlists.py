@@ -16,6 +16,29 @@ from playlist_models import MIME, moved
 
 
 class AdvancedTests(unittest.TestCase):
+    def test_device_volume_switch_and_stale_result(self):
+        device = self.win.navigation.catalogs["Dispositivi"]
+        device.timer.stop()
+        QThreadPool.globalInstance().waitForDone(3000)
+        self.app.processEvents()
+        first, second = self.root / "one", self.root / "two"
+        first.mkdir()
+        second.mkdir()
+        device.phones.volumes = {first: "iPhone 17", second: "Pixel 8"}
+        with patch("devices.media", return_value=[]) as scan:
+            device.receive(((first, second), ("USB",)))
+            old = device.token
+            device.selector.setCurrentIndex(1)
+            self.assertTrue(old.is_set())
+            device.add(old, (first, "stale", False, "stale", None))
+            QThreadPool.globalInstance().waitForDone(3000)
+            self.app.processEvents()
+            self.assertEqual(device.list.count(), 0)
+            self.assertFalse(device.scanning)
+            self.assertIn("Nessun brano", device.summary.text())
+            self.assertEqual(device.selector.currentData(), second)
+            self.assertEqual({call.args[0] for call in scan.call_args_list}, {(first,), (second,)})
+
     def test_device_readonly_disconnect(self):
         from devices import media
         from threading import Event

@@ -1,4 +1,4 @@
-from devices import Devices
+from devices import Devices, symbol
 """Navigation for the extended layouts. The existing playlist panel owns edits."""
 from dashboard import Dashboard
 from media_library import Catalog
@@ -167,7 +167,7 @@ class Navigation:
         if not self.enabled:
             return
         for label, (button, icon) in self.links.items():
-            button.setText(f"{icon}   {label}")
+            button.setText(label if label == "Dispositivi" else f"{icon}   {label}")
             button.setChecked(label == self.active)
         browsing = self.active != "Playlist"
         self.home.setVisible(self.active == "Home")
@@ -190,6 +190,8 @@ class Navigation:
         w, p = self.win, self.panel
         enabled = w.expanded
         changed = enabled != self.enabled
+        self.catalogs["Dispositivi"].restyle()
+        self.links["Dispositivi"][0].setIcon(symbol("phone", QColor(*w.th[3])))
         for catalog in self.catalogs.values():
             catalog.hide()
         p.setVisible(enabled and self.active not in self.catalogs)
