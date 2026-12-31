@@ -139,6 +139,7 @@ class PlaybackMixin:
                         self._advance(1, automatic=True)
                 QTimer.singleShot(0, skip_failed)
                 return
+        self.library.end_preview()
         self.bplay.setText("▶")
         self.pl_panel.list.viewport().update()
         self.sl.setValue(0)
@@ -169,9 +170,10 @@ class PlaybackMixin:
             return
 
         if reason == mpv.MpvEventEndFile.EOF and self._loaded and not self._restored_idle:
-            if self._playing_video:
+            if self._playing_video or self.library.external_root:
+                external = self.library.external_root
                 self.stop_playback()
-                if self.expanded and self.navigation.active != "Dispositivi":
+                if self.expanded and not external:
                     self.navigation.open("Video")
                 return
             self.record_listen(eof=True)

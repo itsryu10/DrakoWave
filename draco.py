@@ -1,3 +1,4 @@
+from devices import Devices
 """Navigation for the extended layouts. The existing playlist panel owns edits."""
 from dashboard import Dashboard
 from media_library import Catalog
@@ -28,7 +29,7 @@ class Navigation:
         self.shelf = QWidget()
         win.centralWidget().layout().insertWidget(0, self.rail)
         layout.insertWidget(0, self.shelf)
-        self.catalogs = {"Musica": Catalog(win, False), "Video": Catalog(win, True)}
+        self.catalogs = {"Musica": Catalog(win, False), "Video": Catalog(win, True), "Dispositivi": Devices(win)}
         for catalog in self.catalogs.values():
             layout.insertWidget(1, catalog, 1)
         self.shelf.setFixedWidth(246)
@@ -36,7 +37,7 @@ class Navigation:
         nav.setContentsMargins(12, 0, 12, 4)
         nav.setSpacing(6)
         self.links = {}
-        for icon, label in (("⌂", "Home"), ("♫", "Playlist"), ("♪", "Musica"), ("▷", "Video")):
+        for icon, label in (("⌂", "Home"), ("♫", "Playlist"), ("♪", "Musica"), ("▷", "Video"), ("▯", "Dispositivi")):
             b = QPushButton()
             b.setCheckable(True)
             b.setToolTip(label)

@@ -190,6 +190,27 @@ class SQLiteLibrary(Library):
             entry[key] = entry[key][:index] + entry[key][index + 1:]
         entry["idx"] = min(entry["idx"] - (index < entry["idx"]), len(entry["items"]) - 1)
 
+    @property
+    def queue(self):
+        return self._queue
+
+    @queue.setter
+    def queue(self, value):
+        self._queue = value
+        self.saved_session = None
+        self.external_root = None
+
+    def preview(self, queue, root=None):
+        if self.saved_session is None:
+            self.saved_session = self.queue, self.resume
+        self._queue = queue
+        self.resume = None
+        self.external_root = root
+
+    def end_preview(self):
+        if self.saved_session is not None:
+            self.queue, self.resume = self.saved_session
+
     def start_queue(self, index):
         self.queue = PlaybackQueue.from_playlist(self.current, index)
         self.current["idx"] = index
@@ -291,9 +312,10 @@ class SQLiteLibrary(Library):
         entries = {key: entry.copy() for key, entry in self.entries.items()}
         if self.resume and (not self.queue.current or self.resume.item_id != self.queue.current.id):
             self.resume = None
+        queue, resume = self.saved_session or (self.queue, self.resume)
         self._pending = self._executor.submit(self._commit, entries, self.active,
-                                              self.queue.items, self.queue.index, self.resume,
-                                              self.collections, json.dumps(self.queue.state()))
+                                              queue.items, queue.index, resume,
+                                              self.collections, json.dumps(queue.state()))
         return self._pending
 
     def save(self):

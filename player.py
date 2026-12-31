@@ -625,6 +625,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         if self._closing or generation != self._generation:
             return
         try:
+            if self.library.external_root:
+                options = ",".join(filter(None, (options, "access-references=no,autoload-files=no")))
             self._start_after_show = bool(options and not paused and self._resume_target is None)
             if paused or self._resume_target is not None or self._start_after_show:
                 self.p.pause = True
@@ -703,6 +705,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         if self.queue.detached:
             self.queue.step(1)
         self.library.resume = None
+        self.library.end_preview()
         self._invalidate_playback()
         self.p.command("stop")
         self.covers.current = None
@@ -859,7 +862,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._short_track = False
 
     def record_listen(self, pos=None, eof=False):
-        if not self.library.collections.enabled or self._counted or not self.queue.current:
+        if self.library.saved_session or not self.library.collections.enabled or self._counted or not self.queue.current:
             return
         if not eof:
             if pos is None or self._seek or not self.playing or self.p.seeking or self.p.paused_for_cache:
@@ -932,6 +935,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._invalidate_playback()
         if getattr(self, "tray", None): self.tray.hide()
         self.vw.release()
+        if hasattr(self, "_art_dir"):
+            self._art_dir.cleanup()
         self.p.terminate(); super().closeEvent(e)
 if __name__ == "__main__":
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)

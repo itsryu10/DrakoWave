@@ -16,6 +16,34 @@ from playlist_models import MIME, moved
 
 
 class AdvancedTests(unittest.TestCase):
+    def test_device_readonly_disconnect(self):
+        from devices import media
+        from threading import Event
+        from covers import Track
+        w = self.win
+        device = w.navigation.catalogs["Dispositivi"]
+        before = w.queue.items
+        (self.root / "link.wav").symlink_to(self.paths[0])
+        with patch("devices.inspect_file", return_value={"audio": {}}), patch(
+                "devices.read_track", return_value=Track("Test")):
+            rows = list(media([self.root], Event()))
+        self.assertEqual(len(rows), 4)
+        device.add(device.token, rows[0])
+        item = device.list.item(0)
+        device.search.setText("missing")
+        self.assertTrue(item.isHidden())
+        device.search.clear()
+        device.kind.setCurrentIndex(1)
+        self.assertTrue(item.isHidden())
+        device.kind.setCurrentIndex(0)
+        self.assertFalse(item.isHidden())
+        device.play(item)
+        self.assertEqual(w.library.external_root, self.root)
+        self.assertEqual(self.restored().queue.items, before)
+        device.receive(((), ()))
+        self.assertFalse(w.has_session)
+        self.assertEqual(w.queue.items, before)
+
     init_tray = staticmethod(player.MediaPlayer._init_tray)
     def setUp(self):
         self.app = player.QApplication.instance() or player.QApplication([])

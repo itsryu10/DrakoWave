@@ -74,7 +74,7 @@ class Dashboard(QWidget):
         if self.isHidden():
             return
         nav = self.nav
-        music, videos = nav.catalogs.values()
+        music, videos = nav.catalogs["Musica"], nav.catalogs["Video"]
         for name, count in zip(self.buttons, (nav.lists.count(), music.list.count(), videos.list.count())):
             self.buttons[name].setText(f"{name}\n{count}")
         self.heading.setText(f"In evidenza   ·   {len(music.albums)} album")

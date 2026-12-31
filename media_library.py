@@ -287,7 +287,15 @@ class Catalog(QWidget):
     def play(self, selected):
         visible = [self.list.item(i) for i in range(self.list.count()) if not self.list.item(i).isHidden()]
         pairs = [(uuid4().hex, item.data(Qt.ItemDataRole.UserRole)) for item in visible]
-        if selected not in visible or not self.win.confirm_replace(pairs):
+        if selected not in visible:
+            return
+        if self.video:
+            self.win._checkpoint(final=True)
+            path = selected.data(Qt.ItemDataRole.UserRole)
+            self.win.library.preview(PlaybackQueue.from_playlist({"ids": [uuid4().hex], "items": [path]}, 0))
+            self.win._play_current()
+            return
+        if not self.win.confirm_replace(pairs):
             return
         entry = {"ids": [uid for uid, _ in pairs], "items": [path for _, path in pairs]}
         self.win.library.queue = PlaybackQueue.from_playlist(entry, visible.index(selected))

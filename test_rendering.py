@@ -177,7 +177,7 @@ class RenderingTests(unittest.TestCase):
         nav.links["Musica"][0].click()
         self.assertTrue(nav.catalogs["Musica"].isVisible())
         self.assertTrue(nav.catalogs["Video"].isHidden())
-        self.assertEqual(set(nav.links), {"Home", "Playlist", "Musica", "Video", "Impostazioni"})
+        self.assertEqual(set(nav.links), {"Home", "Playlist", "Musica", "Video", "Dispositivi", "Impostazioni"})
         nav.links["Playlist"][0].click()
         self.assertEqual(p.proxy.rowCount(), 3)
         w.library.create("Seconda")
