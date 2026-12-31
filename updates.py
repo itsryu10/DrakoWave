@@ -1,4 +1,6 @@
 """GitHub release discovery and signed per-user installations."""
+import os
+import sys
 import hashlib
 import json
 from pathlib import Path
@@ -165,6 +167,12 @@ class UpdateDialog(QDialog):
         if silent:
             self.show()
         self.status.setText(f"Disponibile {self.tag}")
+        if os.getenv("APPIMAGE") or getattr(sys, "frozen", False):
+            asset = f"DrakoWave-{self.tag}-x86_64.AppImage"
+            available = any(a.get("name") == asset for a in release.get("assets", []))
+            message = asset if available else "AppImage non ancora disponibile"
+            self.status.setText(f"{message}. Firma ufficiale non configurata. Aggiornamento automatico disabilitato. Conserva la versione precedente.")
+            return
         if not (HERE / "release.pem").is_file() or (ROOT / "current").resolve() != HERE:
             self.status.setText(f"Disponibile {self.tag}. Installazione gestita o chiave ufficiale assente. Usa il metodo di installazione originale.")
             return
