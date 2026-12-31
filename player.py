@@ -383,6 +383,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.la.setText(track.artist if track else UNKNOWN)
         self.lb.setText(track.album if track else "")
         pix = artwork(self.covers, path, track)
+        self.publish_art(pix)
         if pix:
             self.cov.setPixmap(round_pix(pix, COVER, 18))
         else:
@@ -484,6 +485,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def paintEvent(self, e):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
         wheel = self.th[1] == "ghiera"; rad = 0 if self.isMaximized() else 20 if self.navigation.enabled else (40 if wheel else 26)
+        # Replace dirty backing pixels, including the area outside the shell.
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.fillRect(e.rect(), Qt.GlobalColor.transparent)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         p.setBrush(surface(self)); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
         if wheel and not self.root_view.isHidden():
             top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8

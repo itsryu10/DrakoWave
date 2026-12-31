@@ -241,7 +241,17 @@ class Preferences(QDialog):
     def edit(self, key, value, preview=False):
         self.options[key] = value
         self.w.appearance[self.w.theme_mode] = self.options.copy()
-        self.apply(preview or self.fade.isSliderDown())
+        if key == "alpha":
+            # Only repaint the shell while dragging. Restyling all children
+            # here would interrupt the slider and restart view transitions.
+            w = self.w
+            w.th = (*w.th[:2], (*w.th[2][:3], value), *w.th[3:])
+            self.percent.setText(f"{100*(255-value)/255:.1f} %")
+            w.update()
+            if not self.fade.isSliderDown():
+                self.set("appearance", w.appearance)
+            return
+        self.apply(preview)
 
     def apply(self, preview=False):
         if not preview:

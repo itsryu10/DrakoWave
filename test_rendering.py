@@ -9,6 +9,41 @@ import player
 
 
 class RenderingTests(unittest.TestCase):
+    def test_shell_pixels_and_slider(self):
+        from preferences import Preferences
+        w = self.win
+        w.show()
+        dialog = Preferences(w, player.SETTINGS_PATH)
+        for expanded in (False, True):
+            w.expanded = expanded
+            for key in player.THEMES:
+                dialog.change(key)
+                dialog.fade.setSliderDown(True)
+                for value in (0, 76):
+                    dialog.fade.setValue(value)
+                    image = w.grab().toImage()
+                    self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
+                    self.assertEqual(image.pixelColor(image.width()//2, 3).alpha(), 255-value)
+                dialog.fade.setSliderDown(False)
+                saved = player.settings.read(player.SETTINGS_PATH)
+                self.assertEqual(saved["appearance"][key]["alpha"], 179)
+        dialog.close()
+
+    def test_art_urls(self):
+        from PyQt6.QtCore import QUrl
+        w = self.win
+        w._mpris_ok = True
+        pix = player.QPixmap(20, 20)
+        pix.fill(player.QColor("blue"))
+        w.publish_art(pix)
+        first = w._art_url
+        self.assertTrue(Path(QUrl(first).toLocalFile()).is_file())
+        w.publish_art(pix)
+        self.assertNotEqual(first, w._art_url)
+        w.publish_art(None)
+        self.assertFalse(w._art_url)
+        w._mpris_ok = False
+
     def setUp(self):
         self.app = player.QApplication.instance() or player.QApplication([])
         root = Path(self.enterContext(TemporaryDirectory()))

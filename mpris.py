@@ -1,3 +1,6 @@
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from uuid import uuid4
 from PyQt6.QtCore import QMetaType, pyqtClassInfo, pyqtProperty, pyqtSlot
 from PyQt6.QtDBus import QDBusConnection, QDBusAbstractAdaptor, QDBusMessage, QDBusObjectPath, QDBusArgument
 @pyqtClassInfo("D-Bus Interface", "org.mpris.MediaPlayer2")
@@ -58,14 +61,33 @@ class MprisPlayerAdaptor(QDBusAbstractAdaptor):
 
 
 class MprisMixin:
+    _art_url = ""
+
+    def publish_art(self, pix):
+        self._art_url = ""
+        if not pix or not getattr(self, "_mpris_ok", False):
+            return
+        try:
+            if not hasattr(self, "_art_dir"):
+                self._art_dir = TemporaryDirectory(prefix="drakowave-")
+                self._recent_art = []
+            path = Path(self._art_dir.name) / (uuid4().hex + ".png")
+            if pix.scaledToWidth(min(512, pix.width())).save(str(path), "PNG"):
+                self._art_url = path.as_uri()
+                self._recent_art.append(path)
+                if len(self._recent_art) > 3:
+                    self._recent_art.pop(0).unlink(missing_ok=True)
+        except OSError:
+            pass
+
     def mpris_status(self):
         return "Playing" if self.playing else "Paused" if self._loaded else "Stopped"
     def mpris_metadata(self):
         if not self._loaded or not self.queue.current: return {}
-        return {"mpris:trackid": QDBusObjectPath(f"/org/beatframe/track/{self.queue.current.id}"), "xesam:title": self.lt.text(), "xesam:artist": QDBusArgument([self.la.text()], QMetaType.Type.QStringList.value)}
+        return {**({"mpris:artUrl": self._art_url} if self._art_url else {}), "mpris:trackid": QDBusObjectPath(f"/org/beatframe/track/{self.queue.current.id}"), "xesam:title": self.lt.text(), "xesam:artist": QDBusArgument([self.la.text()], QMetaType.Type.QStringList.value)}
     def _sync_mpris(self):
         if not getattr(self, "_mpris_ok", False): return
-        state = (self.mpris_status(), self.lt.text(), self.la.text(), self.queue.current, self.has_tracks)
+        state = (self.mpris_status(), self.lt.text(), self.la.text(), self.queue.current, self.has_tracks, self._art_url)
         if state == self._last_mpris_state: return
         self._last_mpris_state = state
         m = QDBusMessage.createSignal("/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged")
