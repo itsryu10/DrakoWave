@@ -18,7 +18,7 @@
 DrakoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
 
 > [!IMPORTANT]
-> **RC1 source available. Binary distribution pending.** The AppImage is intended as the primary download after release review. [Launch and rollback guide](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md).
+> **Source-only prerelease.** AppImage is planned for the first Stable release. [Installation and rollback](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md)
 
 [Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
 
@@ -30,13 +30,25 @@ Open **ⓘ** or press **Ctrl+I** in the main window for live technical informati
 
 **Aspetto** includes nine reusable palettes for each skin. Select a palette, adjust shell, controls and transparency, then save a personal copy. Only personal combinations can be renamed or deleted.
 
-See [Arch and CachyOS testing](packaging/README.md). This branch is under development. **Impostazioni → Aggiornamenti** offers manual checks and optional checks at startup. **Stable** excludes prereleases. **Beta** includes both stable releases and prereleases. Checks contact GitHub and are off by default.
+See [Arch and CachyOS testing](packaging/README.md). **Impostazioni → Aggiornamenti** offers manual checks and optional checks at startup. **Stable** excludes prereleases. **Beta** includes both stable releases and prereleases. Checks contact GitHub and are off by default.
 
-The local candidate has no production verification key. Checks can report available versions but network installation stays disabled. A managed installation with an official key requires confirmation, an authentic signed manifest for a newer version and a matching SHA-256 digest. The per-user launcher can switch back to a retained previous build after closing DrakoWave with `python ~/.local/share/drakowave/current/updates.py --rollback`. This switches the application only. Back up the entire profile before changing versions.
+Automatic installation is disabled. See [installation and recovery](INSTALL.md) for manual upgrades.
+
+### Phones and tablets
+
+Open **Dispositivi** to search Music and Video separately. Unlock the device, authorize the computer and select file transfer on Android. Open the device in the file manager. DrakoWave scans accessible GVfs or KIO FUSE MTP/AFC directories and recognized ifuse, jmtpfs or simple-mtpfs mounts. USB product strings appear when available. A USB connection alone may provide no readable files. iOS exposes only authorized folders. Protected content and private app storage remain unavailable.
+
+The browser reads files in place, loads metadata and previews asynchronously and stops playback when the mount disappears. A temporary playback queue keeps the previous music session in SQLite. There are no device write actions. Physical phone compatibility remains unverified.
+
+### Playback and output
+
+- Video ends at EOF even when music repeat is enabled. Choose another film manually. Video library previews preserve the music queue. Window geometry is saved. Wayland controls placement.
+- mpv negotiates decoding and PCM output independently. With a missing selected device, DrakoWave requests the default route with passthrough disabled. Compressed passthrough remains opt-in because advertised formats alone cannot verify the receiver chain.
+- Ctrl+I separates source information, decoder output, filters, renderer target, drops and the live audio endpoint when available. KDE HDR state describes the desktop. The OpenGL video surface uses SDR. PQ and HLG request BT.709 with a BT.1886 target. For detected Dolby Vision profiles 5, 7 and 8 the player requests software decoding and FFmpeg libplacebo processing of frame metadata. Missing metadata, filters or Vulkan support can cause failure or incorrect colors. Native Dolby Vision, enhancement layers and Profile 5 color accuracy remain unverified.
 
 ## Features
 
-- **Music and video** — Play local files with libmpv, seek through a track, adjust volume, shuffle playback or repeat the current item.
+- **Music and video** — Play local files with libmpv, seek through a track, adjust volume, shuffle playback or repeat a music track.
 - **Playlists** — Create, name, duplicate and export multiple lists. DrakoWave automatically saves changes, the active list and each list’s selected track.
 - **Artwork** — See embedded images, nearby cover files and playlist thumbnails. Online lookup is optional and off by default.
 - **Appearance** — Choose Vetro, iPod Classic, iPod Nano or Barra. Save named combinations of shell color, control color and transparency.
@@ -51,6 +63,10 @@ DrakoWave recognizes the following file extensions when adding media. Playback d
 | Audio | `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.opus`, `.aac`, `.wma`, `.oga`, `.alac`, `.aif`, `.aiff`, `.aifc`, `.ape`, `.wv`, `.dsd`, `.dsf`, `.dff`, `.ac3`, `.eac3`, `.dts`, `.thd`, `.mka` |
 | Video | `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`, `.wmv`, `.flv`, `.mpeg`, `.mpg`, `.ts`, `.mts`, `.m2ts`, `.vob`, `.3gp`, `.ogv` |
 
+### Tested media
+
+Live tests used synthetic H.264/AAC MKV and 10-bit HEVC 4K at 59.94 fps on a Radeon RX 9070 XT. Silent FLAC reached PipeWire. The [release notes](RELEASE-v0.2.0-beta-rc1.md) distinguish decoder checks from displayed frames and hardware verification.
+
 ## Screenshots
 
 ![Home during playback of a synthetic video](docs/home.png)
@@ -58,7 +74,7 @@ DrakoWave recognizes the following file extensions when adding media. Playback d
 
 ## System requirements
 
-The table covers source builds. For AppImage requirements see [INSTALL.md](INSTALL.md).
+Optional device integration uses existing Linux mounts. Missing phone tools do not block startup.
 
 | Component | Reference environment and requirements |
 | --- | --- |
@@ -71,73 +87,7 @@ The table covers source builds. For AppImage requirements see [INSTALL.md](INSTA
 
 ## Installation
 
-Start with the [AppImage guide](INSTALL.md). The following instructions cover the source on main. The RC1 release tag is pending.
-
-Use a terminal on an up-to-date CachyOS or Arch Linux desktop. Run commands as your normal user. Only system package installation needs `sudo`. The examples use Bash and `~` means your home directory.
-
-### 1. Install system dependencies
-
-```bash
-sudo pacman -S --needed python python-pip mpv ffmpeg
-```
-
-### 2. Get the source
-
-Choose **one** method. Both should leave your terminal in the folder containing `player.py`, `requirements.txt` and `drakowave.spec`.
-
-**Download a ZIP from GitHub**
-
-1. Download the [main source ZIP](https://github.com/itsryu10/DrakoWave/archive/refs/heads/main.zip).
-2. Extract it and open the directory containing `player.py` in a terminal.
-
-**Clone the source with Git**
-
-```bash
-git clone https://github.com/itsryu10/DrakoWave.git
-cd DrakoWave
-```
-
-### 3. Create a virtual environment and run DrakoWave
-
-The virtual environment keeps the project’s Python packages separate from system Python.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python player.py
-```
-
-For future launches, open a terminal in the same source folder and run the following command. No activation is needed.
-
-```bash
-.venv/bin/python player.py
-```
-
-### Build a local executable
-
-This step is optional. Close the player and run these commands from the source folder. The supplied PyInstaller specification bundles the application, icon and license. Keep system mpv installed.
-
-```bash
-sudo pacman -S --needed binutils
-.venv/bin/python -m pip install PyInstaller==6.22.3
-.venv/bin/python -m PyInstaller --distpath dist/v0.2.0-beta-rc1 --workpath build/v0.2.0-beta-rc1/final drakowave.spec
-./dist/v0.2.0-beta-rc1/drakowave
-```
-
-### Add DrakoWave to the applications menu
-
-Close the test build. The scripts expect the executable, icon and desktop entry in their own directory. Prepare a separate copy for this version and install it for your account.
-
-```bash
-mkdir -p dist/menu-v0.2.0-beta-rc1
-cp dist/v0.2.0-beta-rc1/drakowave icon.png drakowave.desktop install.sh uninstall.sh dist/menu-v0.2.0-beta-rc1/
-sh dist/menu-v0.2.0-beta-rc1/install.sh
-```
-
-The installer puts the executable in `~/.local/bin/drakowave` and the launcher and icon under `$XDG_DATA_HOME` (default `~/.local/share`). It refuses to overwrite existing files. Search for **DrakoWave** in your applications menu. Sign out and back in if the menu has not refreshed.
-
-**Keep the entire `dist/menu-v0.2.0-beta-rc1` folder unchanged.** The uninstaller compares these copies with the installed files before removing anything.
+Follow the [per-user installation guide](INSTALL.md). After extracting the release and preparing a dedicated .venv with the pinned requirements, run `./install-user.sh`. Open **DrakoWave** from the applications menu or run `~/.local/bin/drakowave`.
 
 ### Back up your playlists
 
@@ -163,37 +113,15 @@ From the source folder with the player closed, the following commands create a v
 
 For recovery, place a copy of the SQLite backup named `library-v2.sqlite3` in a fresh profile. For downgrade, place the version 1 export as `playlists.json` in a separate clean profile for the older version. The export preserves the lists, their order, duplicate paths, cursors and active list. Only the SQLite backup includes the playback queue, listening position, favorites, listening history and custom artwork. The development version upgrades SQLite schemas 2 and 3 to 4 in a transaction, retaining the filename. Back up the database before upgrading if you need to run an earlier development build. Never replace the only copy of an existing profile.
 
-### Uninstall
+### Update or uninstall
 
-If you installed the menu entry, close DrakoWave and run this from the original source folder under the same account and XDG settings.
-
-```bash
-sh dist/menu-v0.2.0-beta-rc1/uninstall.sh
-```
-
-The script removes only matching installed files. If a comparison fails, check that you have the original installation folder for that version. Your playlists, settings, cover cache and media remain in place.
-
-If you only ran from source, skip the script. Once any menu installation has been removed, you can discard the source folder and its virtual environment after checking for personal files or exports inside it.
-
-### Update to a later release
-
-1. Close the player, [back up your playlists](#back-up-your-playlists) and read the new release notes for migration instructions.
-2. Keep the existing installation until you have tested the new build and verified recovery.
-3. For ZIP downloads, extract the new release into a fresh folder. For Git, run the commands below in your clone and enter the exact tag shown on GitHub.
-
-   ```bash
-   git fetch --tags origin
-   read -r -p "Release tag: " release
-   git switch --detach "refs/tags/$release"
-   ```
-
-4. Follow the new release’s dependency and startup instructions. Check your playlists before discarding the backup. Rebuild and reinstall the menu entry if desired.
+Back up the profile before updating. Repeat the installer from a fresh release directory. Run `./uninstall-user.sh` to archive the installation and remove the menu entry. See [rollback instructions](INSTALL.md#update-and-rollback).
 
 ## User guide
 
 ### Add music and video
 
-Drag local files into the window or select the folder button (**Apri file o cartella**) to add a directory and its subfolders. To add individual files without replacing the playback queue, use **Playlist → Gestisci → Aggiungi brani…**. Double-click a playlist row to play it.
+Drag local files into the window or select the folder button (**Apri file o cartella**) to add a directory and its subfolders. To add individual files without replacing the playback queue, use **Playlist → right-click → Aggiungi brani…**. Double-click a playlist row to play it.
 
 ### Organize playlists
 
@@ -201,18 +129,17 @@ Open **Playlist** or **LISTA** and use the selector to switch lists. Switching, 
 
 | Action | Italian control |
 | --- | --- |
-| Create a list | **Gestisci → Nuova playlist…** |
-| Rename or copy the active list | **Gestisci → Rinomina…** or **Duplica…** |
+| Create a list | **right-click → Nuova playlist…** |
+| Rename or copy the active list | **right-click → Rinomina…** or **Duplica…** |
 | Remove a selected track | **Rimuovi** or **Delete** with the list focused |
-| Delete a list | **Gestisci → Elimina playlist…** |
+| Delete a list | **right-click → Elimina playlist…** |
 | Save the library immediately | **Salva playlist** |
-| Export the active list’s paths and track index | **Gestisci → Esporta JSON…** |
+| Export the active list’s paths and track index | **right-click → Esporta JSON…** |
 
 Use **Ctrl+F** to search the current view by filename, title, artist or album. The filter updates after 150 ms. Local metadata can appear progressively. Double-clicking a filtered playlist row plays from the full list. **Riproduci risultati** plays only matches.
 
-- Select rows with Ctrl, Shift or Ctrl+A. Right-click or use **Gestisci** to copy, schedule playback, apply artwork or remove a selection. **Ctrl+Enter** plays the selection. **Ctrl+Z** in the list restores the last removal if the destination has not changed.
+- Select rows with Ctrl, Shift or Ctrl+A. Right-click to play, copy or move tracks, view track details, change artwork or remove a selection. **Sposta in playlist** preserves the original files and selection order. **Ctrl+Enter** plays the selection. **Ctrl+Z** in the list restores the last removal if the destination has not changed.
 - Drag rows within an unfiltered playlist, or use **Alt+Up/Down**. Drop on the selector to choose a playlist. Drop local files or folders in the panel to import without starting playback. Escape clears a search, cancels an active folder scan or closes the panel.
-- **Riproduci dopo** gives the selected block priority even in shuffle mode.
 - Existing favorites and history are retained in SQLite and hidden from navigation. Custom images are copied into SQLite. A track image applies to all occurrences of its path. Playlist images belong to individual lists. Media tags stay untouched.
 
 DrakoWave saves the current queue occurrence and elapsed time approximately every 10 seconds during playback, after a pause or seek settles, and on normal exit. After a crash, the last completed save is used. A missing file keeps its position for a later retry. A change in file size or modification time invalidates the saved time. Playback precision depends on the media and decoder.
@@ -221,11 +148,11 @@ Removing entries or deleting playlists leaves the original media on disk. A sing
 
 ### Control playback and appearance
 
-Use **Play / Pausa**, **Precedente** and **Successivo** to control playback. Drag the progress slider to seek and the volume slider to adjust sound. Toggle **Casuale** for shuffle or **Ripeti brano** to loop the current item.
+Use **Play / Pausa**, **Precedente** and **Successivo** to control playback. Drag the progress slider to seek and the volume slider to adjust sound. Toggle **Casuale** for shuffle or **Ripeti brano** to loop a music track.
 
 Open **Impostazioni → Aspetto** (Ctrl+,) to change skin and colors. The first launch imports legacy colors. **Ripristina questa skin** restores its defaults. Use **Libreria e copertine** to save music folders and import audio into the active list.
 
-On supported desktops, use the tray menu for playback, **Mostra / Nascondi** to show or hide the window and **Esci** to quit. MPRIS exposes playback status, title and artist to desktop clients and supports basic transport controls.
+On supported desktops, use the tray menu for playback, **Mostra / Nascondi** to show or hide the window and **Esci** to quit. MPRIS exposes playback status, title, artist and a temporary local artwork URL to desktop clients and supports basic transport controls.
 
 ### Manage cover art
 
@@ -277,7 +204,6 @@ Search [GitHub Issues](https://github.com/itsryu10/DrakoWave/issues) before open
 From the source folder, install FFmpeg for the generated audio fixtures and run the test suite with Qt in offscreen mode.
 
 ```bash
-sudo pacman -S --needed ffmpeg
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -v
 ```
 

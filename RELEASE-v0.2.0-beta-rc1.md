@@ -2,10 +2,10 @@
 
 Release notes covering changes since v0.1.0-beta. The approved dragon logo appears on Home and in About. A text-free variant serves small desktop and tray icons.
 
-![DrakoWave logo](https://raw.githubusercontent.com/itsryu10/DrakoWave/d08dde88c7b5554cf6c8d54950bb393afdd47655/icon.png)
+![DrakoWave logo](https://raw.githubusercontent.com/itsryu10/DrakoWave/v0.2.0-beta-rc1/icon.png)
 
-![Extended Home with a synthetic video](https://raw.githubusercontent.com/itsryu10/DrakoWave/d08dde88c7b5554cf6c8d54950bb393afdd47655/docs/home.png)
-![Blue test frame after seeking, with subtitles and track selectors](https://raw.githubusercontent.com/itsryu10/DrakoWave/d08dde88c7b5554cf6c8d54950bb393afdd47655/docs/video.png)
+![Extended Home with a synthetic video](https://raw.githubusercontent.com/itsryu10/DrakoWave/v0.2.0-beta-rc1/docs/home.png)
+![Blue test frame after seeking, with subtitles and track selectors](https://raw.githubusercontent.com/itsryu10/DrakoWave/v0.2.0-beta-rc1/docs/video.png)
 
 ## Browse and organize
 
@@ -17,7 +17,7 @@ Release notes covering changes since v0.1.0-beta. The approved dragon logo appea
   palettes and save, rename or remove personal combinations.
 - SQLite preserves named playlists, item order, duplicates, playback queue,
   custom artwork and resume points. Search metadata, select multiple rows,
-  reorder by dragging and copy tracks across playlists. Migration keeps the
+  reorder by dragging and right-click to copy or move tracks across playlists. Migration keeps the
   original JSON files. See [backup and recovery](https://github.com/itsryu10/DrakoWave/blob/main/README.md#back-up-your-playlists).
 - Music rows load artwork asynchronously with placeholders and caching.
   Online lookups require permission. Catalog previews and bounded Home
@@ -36,61 +36,35 @@ Release notes covering changes since v0.1.0-beta. The approved dragon logo appea
   decoding, synchronization and tone mapping. Ctrl+I opens live diagnostics.
   Desktop controls include MPRIS and the system tray.
 - Stable and Beta discovery remain available in Settings.
-  Automatic AppImage installation is disabled pending trusted signatures.
-  Follow the [AppImage guide](https://github.com/itsryu10/DrakoWave/blob/main/INSTALL.md) for download, launch, integration,
-  troubleshooting and manual rollback.
+  Update installation is disabled.
+- MPRIS includes local artwork URLs. Transparency adjustments repaint the shell independently of text, artwork and video.
+- Resize video at any corner or edge. Window geometry is saved subject to compositor placement rules. Video stops at natural EOF and exits fullscreen, even with music repeat enabled. Video library playback preserves the music session.
+- **Dispositivi** browses accessible MTP and AFC mounts in read-only mode. Unlock the phone and authorize file access in Linux first. Search or play music and videos directly. Scanning runs in the background. Disconnection stops device playback.
 
 ## Verification and limits
 
-86 automated tests passed. On CachyOS, live source tests sampled red and blue
-frames before and after seeking on Wayland and XWayland, including full screen,
-audio track switching, subtitle selection, volume changes and chapter detection.
-The AAC test tracks contained silence. The tray was detected.
+93 automated tests passed on CachyOS. Wayland and XWayland checks covered shell alpha across eight layouts, tray availability, readable MPRIS artwork changing between two silent FLAC files, and H.264/AAC MKV playback with red and blue framebuffer samples, seek, track switching, resizing, fullscreen restoration, fading controls and automatic close. PipeWire received stereo PCM. These tests do not measure acoustic output or the final KDE applet display.
 
-| Wayland sample containers | Decoder observed with an internal green frame |
-| --- | --- |
-| MP4, M4V, MOV, M2TS | H.264 |
-| MKV | HEVC, AV1 |
-| WebM | VP8, VP9 |
-| AVI, 3GP | MPEG-4 Part 2 |
-| TS, VOB, MPEG | MPEG-2 |
-| WMV, FLV | Windows Media Video 8, Sorenson Spark respectively |
+A short synthetic 3840 × 2160 HEVC Main10 clip at 59.94 fps used VA-API copy decoding on a Radeon RX 9070 XT. Starting after surface setup reduced the observed output drop count from 16 to 1 in two short runs. Results depend on content and hardware.
 
-These are synthetic samples. VA-API copy decoding was observed for H.264,
-HEVC, AV1 and VP9. GPU acceleration, HDR and tone mapping depend on the
-display path. Hi-Res output, receiver passthrough, native DSD, bit-perfect
-delivery, Dolby certification, sustained synchronization and flicker-free
-operation across hardware are unverified.
+Separate synthetic decoder checks used null output.
 
-The private AppImage started on Wayland and XWayland. In isolated sessions,
-MPRIS reported Paused, Playing and Paused again after restoring a test profile.
+- Audio included MP3, AAC, M4A, ALAC, FLAC, AIFF, Ogg Vorbis, Opus, WavPack, WAV, AC-3, E-AC-3, TrueHD and DTS.
+- Video included MP4, MOV, M4V, AVI, WMV, FLV, MPEG, TS, M2TS, VOB, WebM and MKV with H.264, MPEG-4, WMV2, FLV1, MPEG-2, VP8, VP9, AV1 and HEVC. Additional HEVC fixtures included 4K PQ, 8K HLG and 12-bit samples.
 
-## Installation and requirements
+The embedded renderer uses SDR. KDE HDR state and the actual video signal are separate. A libplacebo filter ran on a synthetic clip. Dolby Vision profile 5, 7 and 8 metadata processing and color accuracy require reference media. Native HDR, HDR10+, VC-1, APE, DSD/DSF/DFF, certified or bit-perfect output, Atmos, DTS-HD MA and DTS:X remain unverified. Automatic audio uses compatible PCM. Enable passthrough only with a verified receiver. A simulated phone mount exercised playback and disconnect. Physical Android and iOS access depends on device permissions and installed mount services.
 
-The binary is pending [dependency clearance](https://github.com/itsryu10/DrakoWave/blob/main/THIRD_PARTY.md). These instructions
-apply once the assets are available. The tested build targets x86-64-v4 Linux
-with glibc 2.44 or newer, working OpenGL drivers and audio output. Other
-distributions, older CPUs, Gear Lever and AppImageLauncher remain unverified.
+## Installation
 
-Download the AppImage and its .sha256 file together from the release assets.
-Check the publisher independently. With the player closed, back up
-`~/.config/beatframe` and keep the previous version. Verify the download first.
+This beta distributes source only. AppImage development and distribution are suspended until the first Stable release. Close the player and back up `~/.config/beatframe`. Install Python, libmpv, FFmpeg and suitable OpenGL drivers through your distribution. Download and extract the source archive, then run these commands from its directory as your normal user.
 
 ```bash
-sha256sum -c DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage.sha256
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+./install-user.sh
+"$HOME/.local/bin/drakowave"
 ```
 
-After a successful check, import the file into a compatible AppImage manager,
-choose a permanent location and confirm menu integration. Alternatively,
-launch directly as your normal user.
+See the [installation, upgrade and rollback guide](https://github.com/itsryu10/DrakoWave/blob/v0.2.0-beta-rc1/INSTALL.md). Run `./uninstall-user.sh` to archive the installed version.
 
-```bash
-chmod +x DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage
-./DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage
-```
-
-If FUSE mounting fails, try `--appimage-extract-and-run`. To remove integration,
-use the same manager. Restore the matching profile backup before downgrading.
-
-GPL-3.0-only. Created by itsryu10 with development assistance from OpenAI
-ChatGPT and Codex.
+GPL-3.0-only. Created by itsryu10 with development assistance from OpenAI ChatGPT and Codex.

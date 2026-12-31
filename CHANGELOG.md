@@ -1,11 +1,17 @@
 # Changelog
 
-## v0.2.0-beta RC1 (local candidate)
+## v0.2.0-beta RC1
+
+- Source-only beta with per-user installation, archived uninstall and rollback. AppImage work is suspended until Stable.
+- Added read-only device browsing for mounted MTP/AFC folders, search, preview and disconnect handling.
+- Restored shell alpha updates and desktop artwork URLs. Right-click playlist actions support moving several occurrences together.
+- Video remembers geometry and stops at EOF. Library previews preserve the previous music session.
+- Added per-file SDR targets, a libplacebo conversion path, delayed video start until window setup and live output diagnostics.
 
 - Frameless video now uses the full viewport. Skin-matched playback controls fade over the image without resizing it. Esc restores windowed playback.
 - DrakoWave branding, a separate extended Home, asynchronous artwork in Music and album search.
 - Qt OpenGL now renders libmpv frames directly. Double-click toggles full screen, idle controls hide and the seek slider requests precise positions.
-- Added 3GP recognition, live framebuffer checks and a private AppImage recipe. Binary updates remain disabled pending signatures. Distribution clearance remains pending.
+- Added 3GP recognition and live framebuffer checks.
 - Added the official dragon logo and a text-free variant for small icons.
 - Top navigation replaces the sidebar. Music and video now have independent folder catalogs with stream inspection, search, refresh and cached video thumbnails.
 - Nine palettes across all skins, percentage transparency, rename and removal of personal combinations.
@@ -14,7 +20,7 @@
 - The library retains playlist search, multi-selection, drag and drop, custom artwork, SQLite sessions, independent playback queue and resume. Favorites and history remain stored and hidden.
 - Music and video filters use ffprobe for ambiguous containers. Video uses a dedicated window with track selectors and full screen on the same libmpv session.
 - Settings now cover audio, video, playback, appearance, library folders and artwork, desktop integration and updates.
-- Stable and Beta channels support manual and optional startup checks. Network installation requires an official verification key, consent, a signed manifest for a newer version and archive verification.
+- Stable and Beta channels support manual and optional startup checks. Automatic installation remains disabled.
 - Internal Arch package using system libraries and FFmpeg.
 
 ## v0.1.0-beta (prerelease)

@@ -1,48 +1,35 @@
-# DrakoWave v0.2.0-beta RC1 on Linux
+# DrakoWave RC1 on Linux
 
-Only the source is public. The following instructions apply to the binary once cleared. After publication, choose the RC1 prerelease on
-[GitHub Releases](https://github.com/itsryu10/DrakoWave/releases) and download
-the x86-64 AppImage and its matching .sha256 file into the same folder.
-Check the publisher independently. A checksum alone cannot authenticate a build.
+This beta ships source only. AppImage work is suspended until the first Stable release.
 
-Use a recent Linux desktop with OpenGL, audio output and working GPU drivers.
-The current build targets **x86-64-v4** and requires **glibc 2.44 or newer**.
-Both libavutil and libavfilter import GLIBC_2.44. The build contains 236
-packages marked x86_64_v4, including Zen 4 builds. The supported baseline
-includes AVX-512 F, BW, CD, DQ and VL and OS support for their register state.
-Only the build host was tested. Older CPUs and other v4 machines have not
-been qualified. Generic x86-64 in the filename describes the architecture.
+## Requirements
 
-Check `getconf GNU_LIBC_VERSION` and, on this distribution,
-`/lib64/ld-linux-x86-64.so.2 --help` for x86-64-v4 support.
-If either requirement is missing, use the [source instructions](README.md#installation).
+Use a graphical Linux desktop with OpenGL, audio output, Python with venv and pip, libmpv, FFmpeg and ffprobe. The reference system runs CachyOS, KDE Plasma, Python 3.14 and mpv 0.42.0. HDR conversion for Dolby Vision requires FFmpeg with the libplacebo filter and working Vulkan. The optional KDE, PulseAudio and PipeWire diagnostic commands are kscreen-doctor, pactl and pw-dump.
 
-Keep the previous application and back up
-the entire ~/.config/beatframe directory while the player is closed.
+## Install for one user
+
+Download and extract the RC1 source from [GitHub](https://github.com/itsryu10/DrakoWave/releases/tag/v0.2.0-beta-rc1). Open the extracted directory. If you have an earlier installation, close it and [back up your profile](README.md#back-up-your-playlists) first.
 
 ```bash
-sha256sum -c DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage.sha256
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+./install-user.sh
+"$HOME/.local/bin/drakowave"
 ```
 
-Continue only if verification succeeds.
+Use a dedicated virtual environment. The installer copies its runtime, including any extra packages, into a private version directory. For the tested CachyOS setup with PyQt6, Mutagen and Pillow already supplied by the system, create the environment with `python -m venv --system-site-packages .venv` instead. The installer checks imports, installs the icon and creates a KDE applications menu entry. For a desktop shortcut, use the menu's Add to Desktop action. If an unrelated launcher already occupies the destination, archive it before retrying.
+
+## Update and rollback
+
+Close DrakoWave, save the whole profile and repeat installation from a fresh release directory. The active and preceding installations are under `$XDG_DATA_HOME/drakowave`, normally `~/.local/share/drakowave`. Switch back with the player closed.
 
 ```bash
-chmod +x DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage
-./DrakoWave-v0.2.0-beta-rc1-x86_64.AppImage
+base="${XDG_DATA_HOME:-$HOME/.local/share}/drakowave"
+"$base/current/venv/bin/python" "$base/current/updates.py" --rollback
 ```
 
-No root privileges or installation step are required. If mounting fails,
-check FUSE availability or run with --appimage-extract-and-run. For display
-issues try QT_QPA_PLATFORM=wayland or QT_QPA_PLATFORM=xcb in front of the
-command. The latter requires XWayland on a Wayland desktop.
+This changes the application only. Restore the matching profile separately if a schema migration requires it. Automatic installation of updates is disabled during beta.
 
-For optional menu integration, import the file into a compatible manager,
-choose a permanent location and confirm creation of the launcher. Gear Lever
-and AppImageLauncher still need separate testing. Remove the launcher through
-the same manager. Keep a copy of the image before removing integration.
+## Uninstall
 
-Stable and Beta checks are advisory. Automatic AppImage installation is disabled
-pending a trusted signing key and a verified replacement workflow. Download new
-versions alongside older ones. To roll back, close the player, move the current
-profile aside, restore the complete matching backup and launch the earlier
-image. Never merge live SQLite files. See [profile recovery](README.md#back-up-your-playlists).
+Close the player and run `./uninstall-user.sh` in the release directory. It verifies the installed launcher and icon and moves the installation to an archive directory printed by the script. Keep the archive for recovery or discard it after inspection. Remove any desktop shortcut you created. Your library, cache and original media remain in place.
