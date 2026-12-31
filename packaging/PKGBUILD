@@ -20,7 +20,10 @@ package() {
     cd "$srcdir/drakowave"
     install -Dm644 -t "$pkgdir/usr/share/drakowave" *.py icon.png
     rm "$pkgdir"/usr/share/drakowave/test_*.py
-    install -Dm644 icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/drakowave.png"
+    for n in 16 24 32 48 64 128 256 512; do
+        install -Dm644 "icons/$n.png" "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/drakowave.png"
+        install -Dm644 "icons/$n.png" "$pkgdir/usr/share/drakowave/icons/$n.png"
+    done
     install -Dm644 drakowave.desktop "$pkgdir/usr/share/applications/drakowave.desktop"
     install -Dm644 -t "$pkgdir/usr/share/licenses/drakowave" LICENSE THIRD_PARTY.md
     install -Dm755 packaging/drakowave.sh "$pkgdir/usr/bin/drakowave"

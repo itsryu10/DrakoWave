@@ -10,7 +10,7 @@ a = Analysis(
     ['player.py'],
     pathex=[],
     binaries=[],
-    datas=[('icon.png', '.'), ('LICENSE', '.')],
+    datas=[('icons', 'icons'), ('icon.png', '.'), ('LICENSE', '.')],
     # Keep both application modules explicit in the one-file manifest.
     hiddenimports=['covers', 'playlists'],
     hookspath=[],

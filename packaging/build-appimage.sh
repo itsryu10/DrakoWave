@@ -10,7 +10,7 @@ if [[ -f "$out" ]]; then
     mv "$out" "$out.sha256" "$previous/"
 fi
 .venv/bin/pyinstaller --noconfirm --onedir --name drakowave --specpath build \
-  --add-data "$PWD/icon.png:." --add-data "$PWD/LICENSE:." --add-data "$PWD/THIRD_PARTY.md:." \
+  --add-data "$PWD/icons:icons" --add-data "$PWD/icon.png:." --add-data "$PWD/LICENSE:." --add-data "$PWD/THIRD_PARTY.md:." \
   --add-binary /usr/lib/libmpv.so.2:. --add-binary /usr/bin/ffmpeg:. \
   --add-binary /usr/bin/ffprobe:. --runtime-hook "$PWD/packaging/mpv_runtime.py" player.py
 # Optional KDE JPEG XR plugin needs a missing library on this builder.
@@ -22,7 +22,9 @@ cp drakowave.desktop "$app/"
 cp drakowave.desktop "$app/usr/share/applications/"
 cp packaging/*.metainfo.xml "$app/usr/share/metainfo/"
 cp icon.png "$app/drakowave.png"
-cp icon.png "$app/usr/share/icons/hicolor/512x512/apps/drakowave.png"
+for n in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "icons/$n.png" "$app/usr/share/icons/hicolor/${n}x${n}/apps/drakowave.png"
+done
 cat > "$app/AppRun" <<'RUN'
 #!/bin/sh
 root=$(dirname "$(readlink -f "$0")")
