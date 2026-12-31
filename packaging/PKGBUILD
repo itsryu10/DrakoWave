@@ -1,12 +1,12 @@
 # Internal build. Run packaging/build-arch.sh from the repository root.
 pkgname=drakowave
-pkgver=0.2.0beta.rc1
+pkgver=0.2.1beta.rc1
 pkgrel=1
 pkgdesc='DrakoWave local media player (development build)'
 arch=(any)
 url=https://github.com/itsryu10/DrakoWave
 license=('GPL-3.0-only')
-depends=(ffmpeg python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base openssl)
+depends=(usbmuxd libimobiledevice ifuse mtpfs ffmpeg python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base openssl)
 optdepends=('qt6-wayland: Wayland session support')
 source=(drakowave.tar.gz)
 sha256sums=('SOURCE_HASH')

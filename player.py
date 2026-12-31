@@ -424,6 +424,16 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def _apply_theme(self):
         self.th = palette(self.theme_mode, self.appearance.get(self.theme_mode)); name, skin, bg, fg, screen, accent, on = self.th
         wheel = skin == "ghiera"; rgb = self._rgba
+        shell = QColor(*bg[:3]).name()
+        self.setStyleSheet(f"""
+            QMenu, QComboBox QAbstractItemView {{
+                background:{shell};color:{rgb(255)};border:1px solid {rgb(72)};
+                selection-background-color:{accent};selection-color:{on}
+            }}
+            QMenu::item {{padding:6px 20px}}
+            QMenu::item:selected {{background:{accent};color:{on}}}
+            QMenu::item:disabled {{color:{rgb(135)}}}
+        """)
         self.brand.setStyleSheet(f"color:{rgb(170)};font-size:13px;font-weight:bold;")
         self.lt.setStyleSheet(f"color:{rgb(255)};font-size:19px;font-weight:bold;")
         self.la.setStyleSheet(f"color:{rgb(200)};font-size:13px;")
@@ -938,7 +948,18 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.vw.release()
         if hasattr(self, "_art_dir"):
             self._art_dir.cleanup()
-        self.p.terminate(); super().closeEvent(e)
-if __name__ == "__main__":
+        self.p.terminate()
+        self.navigation.catalogs["Dispositivi"].phones.close()
+        super().closeEvent(e)
+
+
+def configure_graphics():
+    # video.winId() must not promote the shell's central widget to an
+    # opaque native sibling. Both attributes precede QApplication.
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+
+
+if __name__ == "__main__":
+    configure_graphics()
     app = QApplication(sys.argv); app.setDesktopFileName("drakowave"); app.setWindowIcon(application_icon()); w = MediaPlayer(); w.show(); sys.exit(app.exec())

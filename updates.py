@@ -14,7 +14,7 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PyQt6.QtWidgets import QDialog, QLabel, QPushButton, QProgressBar, QTextBrowser, QMessageBox, QVBoxLayout
 
-VERSION = "v0.2.0-beta-rc1"
+VERSION = "v0.2.1-beta-rc1"
 REPO = "itsryu10/DrakoWave"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "drakowave"

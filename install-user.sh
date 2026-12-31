@@ -17,7 +17,7 @@ for file in "$entry" "$icon" "$bin"; do
 done
 mkdir -p "$base" "$(dirname "$bin")" "$(dirname "$entry")"
 version=$(mktemp -d "$base/source.XXXXXXXX")
-for file in branding.py collections_store.py covers.py dashboard.py devices.py diagnostics.py draco.py engine.py library_store.py media_kind.py media_library.py mpris.py output_policy.py playback_queue.py player.py playlist_models.py playlist_panel.py playlists.py preferences.py settings.py themes.py tray.py updates.py video.py; do
+for file in branding.py collections_store.py covers.py dashboard.py devices.py phones.py diagnostics.py draco.py engine.py library_store.py media_kind.py media_library.py mpris.py output_policy.py playback_queue.py player.py playlist_models.py playlist_panel.py playlists.py preferences.py settings.py themes.py tray.py updates.py video.py; do
     install -m644 "$file" "$version/"
 done
 cp -R icons icon.png LICENSE THIRD_PARTY.md "$version/"
@@ -25,6 +25,14 @@ cp -R icons icon.png LICENSE THIRD_PARTY.md "$version/"
 mkdir "$version/venv"
 cp -R .venv/bin .venv/lib .venv/pyvenv.cfg "$version/venv/"
 "$version/venv/bin/python" -E -s -c 'import PyQt6.QtWidgets, mpv, PIL, mutagen'
+if ! command -v mtpfs >/dev/null && command -v pacman >/dev/null; then
+    if ! sh ./install-mtp.sh "$version"; then
+        echo "MTP automatico non disponibile. Verifica mtpfs, libmtp e fuse2." >&2
+    fi
+fi
+for tool in idevice_id idevicepair ideviceinfo ifuse usbmuxd; do
+    command -v "$tool" >/dev/null || echo "iOS: manca $tool (libimobiledevice, ifuse, usbmuxd)." >&2
+done
 if [ -L "$base/current" ]; then
     ln -sfnT "$(readlink "$base/current")" "$base/previous"
 fi
@@ -34,6 +42,7 @@ cat > "$version/launcher" <<'SH'
 #!/bin/sh
 set -eu
 cd "${XDG_DATA_HOME:-$HOME/.local/share}/drakowave/current"
+if [ -x "$PWD/mtp/mtpfs" ]; then export PATH="$PWD/mtp:$PATH"; fi
 exec ./venv/bin/python -E -s player.py "$@"
 SH
 install -m755 "$version/launcher" "$bin"

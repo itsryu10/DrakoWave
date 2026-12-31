@@ -1,5 +1,6 @@
-"""Read-only browsing of media already exposed by a Linux phone mount."""
+"""Read-only browsing of media on Linux phone mounts."""
 import os
+import subprocess
 from pathlib import Path
 from threading import Event
 from uuid import uuid4
@@ -12,33 +13,7 @@ from covers import read_track
 from media_kind import AUDIO_EXTS, VIDEO_EXTS, inspect_file
 from media_library import preview
 from playback_queue import PlaybackQueue
-
-
-def discover():
-    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
-    roots = set()
-    names = set()
-    for path in Path("/sys/bus/usb/devices").glob("*/product"):
-        try:
-            name = path.read_text().strip()
-            interfaces = path.parent.parent.glob(path.parent.name + ":*/interface")
-            if "iphone" in name.lower() or any("mtp" in p.read_text().lower() for p in interfaces):
-                names.add(name)
-        except OSError:
-            continue
-    for pattern in ("gvfs/mtp:*", "gvfs/afc:*", "kio-fuse-*/mtp/*", "kio-fuse-*/afc/*"):
-        for root in runtime.glob(pattern):
-            if root.is_dir() and not root.is_symlink():
-                roots.add(root)
-    try:
-        for line in Path("/proc/self/mountinfo").read_text().splitlines():
-            if line.split(" - ")[1].split()[0] in ("fuse.ifuse", "fuse.jmtpfs", "fuse.simple-mtpfs"):
-                root = Path(line.split()[4].replace(r"\040", " "))
-                if root.is_dir() and os.access(root, os.R_OK):
-                    roots.add(root)
-    except OSError:
-        pass
-    return tuple(sorted(roots)), tuple(sorted(names))
+from phones import Phones
 
 
 def media(roots, cancelled):
@@ -72,6 +47,7 @@ class Devices(QWidget):
         self.token = Event()
         self.snapshot = None
         self.busy = False
+        self.phones = Phones()
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -93,21 +69,24 @@ class Devices(QWidget):
         self.found.connect(self.add)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.scan)
-        self.timer.start(2500)
+        self.retry = False
+        self.timer.start(1500)
         self.hide()
 
     def scan(self, force=False):
+        self.retry |= force
+        if self.busy or self.win._closing:
+            return
+        force, self.retry = self.retry, False
         if force:
             self.snapshot = None
-        if self.busy or self.win._closing or (self.isHidden() and not self.win.library.external_root):
-            return
         self.busy = True
 
         def check():
             try:
-                result = discover()
-            except OSError:
-                result = (), ()
+                result = self.phones.poll(force)
+            except (OSError, subprocess.SubprocessError):
+                result = (), ("Verifica USB e permessi, poi riprova.",)
             try:
                 self.detected.emit(result)
             except RuntimeError:
@@ -117,6 +96,8 @@ class Devices(QWidget):
 
     def receive(self, result):
         self.busy = False
+        if self.retry:
+            self.scan()
         if self.win._closing:
             return
         roots, names = result
@@ -132,7 +113,7 @@ class Devices(QWidget):
         label = " · ".join(names)
         if not roots:
             self.status.setText((label or "Nessun dispositivo accessibile") +
-                                " · Sblocca e autorizza MTP o AFC, poi apri il dispositivo nel gestore file.")
+                                " · Android: seleziona Trasferimento file. iOS: tocca Autorizza. Premi Aggiorna.")
             return
         self.status.setText((label or "Dispositivi collegati") + " · Sola lettura · Scansione…")
 
@@ -143,6 +124,8 @@ class Devices(QWidget):
                         return
                     self.found.emit(token, row)
                 self.found.emit(token, None)
+            except OSError:
+                self.found.emit(token, False)
             except RuntimeError:
                 pass
 
@@ -150,6 +133,9 @@ class Devices(QWidget):
 
     def add(self, token, row):
         if token.is_set() or self.win._closing:
+            return
+        if row is False:
+            self.status.setText("Lettura interrotta. Premi Aggiorna per riprovare.")
             return
         if row is None:
             self.status.setText(self.status.text().replace("Scansione…", f"{self.list.count()} file accessibili"))

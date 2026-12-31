@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1-beta RC1
+
+- Prevent opaque native siblings during video initialization and style menu popups.
+- Add USB detection, pairing, read-only mounting, retry and owned-volume cleanup.
+- Add desktop and simulated phone regression tests. See [release notes](RELEASE-v0.2.1-beta-rc1.md).
+
 ## v0.2.0-beta RC1
 
 - Source-only beta with per-user installation, archived uninstall and rollback. AppImage work is suspended until Stable.
