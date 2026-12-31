@@ -38,4 +38,46 @@ def sink_details():
                                        ", ".join(sink["formats"])])
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
         pass
+    try:
+        result = subprocess.run(["pw-dump"], timeout=2, capture_output=True, check=True)
+        endpoint = pipewire_sink(json.loads(result.stdout))
+        if endpoint:
+            return endpoint
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+        pass
     return "Percorso fisico non verificato"
+
+
+def pipewire_sink(objects):
+    nodes = {obj["id"]: obj.get("info", {}) for obj in objects
+             if obj.get("type") == "PipeWire:Interface:Node"}
+    clients = {obj["id"] for obj in objects if obj.get("type") == "PipeWire:Interface:Client"
+               and str(obj.get("info", {}).get("props", {}).get("application.process.id")) == str(os.getpid())}
+    streams = {key for key, node in nodes.items() if node.get("props", {}).get("client.id") in clients}
+    targets = {obj["info"]["input-node-id"] for obj in objects
+               if obj.get("type") == "PipeWire:Interface:Link"
+               and obj.get("info", {}).get("output-node-id") in streams
+               and obj["info"].get("state") == "active"}
+    if len(targets) != 1:
+        return
+    sink = nodes.get(targets.pop(), {})
+    props = sink.get("props", {})
+    if props.get("media.class") != "Audio/Sink":
+        return
+    formats = sink.get("params", {}).get("Format", [])
+    active = formats[0] if formats else {}
+    return " · ".join(str(x) for x in (props.get("node.description") or props.get("node.name"),
+                                       active.get("format"), active.get("rate"),
+                                       active.get("position")) if x is not None)
+
+
+def desktop_hdr(name):
+    if name:
+        try:
+            result = subprocess.run(["kscreen-doctor", "-j"], timeout=2, capture_output=True, check=True)
+            for output in json.loads(result.stdout)["outputs"]:
+                if output["name"] == name and type(output.get("hdr")) is bool:
+                    return "attivo" if output["hdr"] else "disattivato"
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+            pass
+    return "n/d"

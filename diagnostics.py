@@ -95,6 +95,7 @@ class Diagnostics(QDialog):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.ready.connect(self.receive)
+        self.desktop = None, "n/d"
         self.endpoint = ""
         self.polling = False
         self.endpoint_ready.connect(self.update_endpoint)
@@ -114,10 +115,10 @@ class Diagnostics(QDialog):
         if generation == self.generation:
             self.info = info
 
-    endpoint_ready = pyqtSignal(str)
+    endpoint_ready = pyqtSignal(object)
 
     def update_endpoint(self, result):
-        self.endpoint = result
+        self.endpoint, self.desktop = result
         self.polling = False
 
     def refresh(self):
@@ -139,11 +140,12 @@ class Diagnostics(QDialog):
             QThreadPool.globalInstance().start(read)
         if not self.polling:
             self.polling = True
-            from output_policy import sink_details
+            from output_policy import sink_details, desktop_hdr
+            name = w.video.screen().name() if w._playing_video else None
 
             def poll():
                 try:
-                    self.endpoint_ready.emit(sink_details())
+                    self.endpoint_ready.emit((sink_details(), (name, desktop_hdr(name))))
                 except RuntimeError:
                     pass
 
@@ -151,7 +153,8 @@ class Diagnostics(QDialog):
         text = describe(w.p, self.info) + "\nSink audio   " + self.endpoint
         if w._playing_video:
             screen = w.video.screen()
-            text += f"\nDisplay   {screen.name()} · {screen.refreshRate():.2f} Hz · superficie SDR, HDR nativo non verificato"
+            hdr_state = self.desktop[1] if self.desktop[0] == screen.name() else "n/d"
+            text += f"\nDisplay   {screen.name()} · {screen.refreshRate():.2f} Hz · HDR KDE {hdr_state} · superficie video SDR"
         if self.body.toPlainText() != text:
             scroll = self.body.verticalScrollBar()
             pos = scroll.value()

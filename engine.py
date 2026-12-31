@@ -34,6 +34,12 @@ class PlaybackMixin:
                     print(f"MPV: {key}: {exc}", file=sys.stderr)
         self._playback_event.connect(self._handle_playback, Qt.ConnectionType.QueuedConnection)
 
+        self._audio_outputs.connect(self._route_audio, Qt.ConnectionType.QueuedConnection)
+
+        @self.p.property_observer("audio-device-list")
+        def changed(_, devices):
+            self._audio_outputs.emit(devices)
+
         # Only the MPV event thread touches this ID. FILE_LOADED has no payload.
         started_id = None
 
@@ -52,6 +58,23 @@ class PlaybackMixin:
                 # Copy native values before MPV reuses the event buffer.
                 self._playback_event.emit((data.playlist_entry_id, data.reason,
                                            data.error, data.playlist_insert_id))
+
+    def _route_audio(self, devices):
+        if self._closing or not isinstance(devices, list):
+            return
+        selected = self.prefs.get("audio_device", "auto")
+        if selected == "auto":
+            return
+        available = any(item.get("name") == selected for item in devices)
+        target = selected if available else "auto"
+        try:
+            if self.p.audio_device != target:
+                self.p.audio_spdif = ""
+                self.p.audio_device = target
+                if available:
+                    self.p.audio_spdif = self.prefs.get("audio_spdif", "")
+        except Exception as exc:
+            print(f"MPV: uscita audio: {exc}", file=sys.stderr)
 
     @staticmethod
     def _stamp(path):

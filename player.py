@@ -224,6 +224,7 @@ class BarView(QWidget):
 
 
 class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
+    _audio_outputs = pyqtSignal(object)
     _video_ready = pyqtSignal(object)
     _playback_event = pyqtSignal(object)
     _saved = pyqtSignal(object)
