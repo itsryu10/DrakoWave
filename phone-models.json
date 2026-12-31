@@ -1,0 +1,21 @@
+{
+  "license": "GPL-3.0-only",
+  "schema": 1,
+  "sources": [
+    "https://ipsw.me/{ProductType}/info/",
+    "https://www.samsung.com/de/support/mobile-devices/vergleich-galaxy-s24-galaxy-s23/",
+    "https://developers.google.com/android/images"
+  ],
+  "apple": {
+    "iPhone15,4": "iPhone 15", "iPhone15,5": "iPhone 15 Plus",
+    "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
+    "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max",
+    "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus",
+    "iPhone18,1": "iPhone 17 Pro", "iPhone18,2": "iPhone 17 Pro Max",
+    "iPhone18,3": "iPhone 17"
+  },
+  "android": {
+    "04e8": {"maker":"Samsung", "models":{"SM-S911B":"Galaxy S23","SM-S921B":"Galaxy S24"}},
+    "18d1": {"maker":"Google", "models":{"Pixel 6":"Pixel 6","Pixel 6 Pro":"Pixel 6 Pro","Pixel 7":"Pixel 7","Pixel 7 Pro":"Pixel 7 Pro","Pixel 8":"Pixel 8","Pixel 8 Pro":"Pixel 8 Pro","Pixel 9":"Pixel 9","Pixel 9 Pro":"Pixel 9 Pro"}}
+  }
+}

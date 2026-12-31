@@ -1,5 +1,6 @@
 """USB discovery and ownership of private read-only FUSE mounts."""
 import fcntl
+import json
 import logging
 import os
 import re
@@ -13,6 +14,23 @@ from threading import Lock, Event
 TYPES = {"fuse.ifuse": "ios", "fuse.mtpfs": "mtp", "fuse.jmtpfs": "mtp",
          "fuse.simple-mtpfs": "mtp", "fuse.aft-mtp-mount": "mtp",
          "fuse.go-mtpfs": "mtp"}
+
+
+MODELS = json.loads(Path(__file__).with_name("phone-models.json").read_text())
+
+
+def android_model(vendor, product):
+    brand = MODELS["android"].get(vendor.lower())
+    if not brand:
+        return "Dispositivo MTP"
+    for code, name in brand["models"].items():
+        if product.casefold() in (code.casefold(), name.casefold()):
+            return f"{brand['maker']} {name} · Android"
+    return f"{brand['maker']} · Dispositivo MTP"
+
+
+def attribute(key, field):
+    return (Path("/sys/bus/usb/devices") / key[1] / field).read_text().strip()
 
 
 def mounts():
@@ -35,9 +53,11 @@ def usb():
             name = product.read_text().strip()
             if "iphone" in name.lower() or "ipad" in name.lower():
                 kind = "ios"
+                name = "iPad" if "ipad" in name.lower() else "iPhone"
             elif (Path("/dev") / ("libmtp-" + dev.name)).exists() or "mtp" in name.lower() or any("mtp" in p.read_text().lower()
                     for p in dev.parent.glob(dev.name + ":*/interface")):
                 kind = "mtp"
+                name = android_model((dev / "idVendor").read_text().strip(), name)
             else:
                 continue
             phones[(kind, dev.name, (dev / "devnum").read_text().strip())] = name
@@ -52,8 +72,10 @@ def command(*args):
                           text=True, errors="replace", check=True).stdout.strip()
 
 
-def ios_device(pair=True):
+def ios_device(pair=True, serial=None):
     ids = command("idevice_id", "-l").splitlines()
+    if serial:
+        ids = [uid for uid in ids if uid.replace("-", "").lower() == serial.replace("-", "").lower()]
     if len(ids) != 1:
         raise ValueError("Verifica usbmuxd e collega un solo dispositivo iOS.")
     uid = ids[0]
@@ -68,7 +90,7 @@ def ios_device(pair=True):
         model = command("ideviceinfo", "-u", uid, "-k", "ProductType")
     except (OSError, subprocess.SubprocessError):
         model = "iOS"
-    return uid, {"iPhone18,3": "iPhone 17"}.get(model, model)
+    return uid, MODELS["apple"].get(model, "iPad" if model.startswith("iPad") else "Dispositivo iOS")
 
 
 class Phones:
@@ -77,6 +99,7 @@ class Phones:
         self.owned = {}
         self.errors = {}
         self.models = {}
+        self.volumes = {}
         self.closed = Event()
         self.lock = Lock()
 
@@ -98,16 +121,22 @@ class Phones:
                 except (OSError, subprocess.SubprocessError):
                     logging.warning("Smontaggio non riuscito: %s", self.owned[key][0])
 
-    def attach(self, key, name):
+    def attach(self, key, name, multiple=False):
         kind = key[0]
         if kind == "ios":
-            uid, name = ios_device()
+            uid, name = ios_device(serial=attribute(key, "serial") if multiple else None)
             args = ["ifuse", "-u", uid]
+        elif shutil.which("jmtpfs"):
+            args = ["jmtpfs", f"-device={int(attribute(key, 'busnum'))},{int(key[2])}"]
+        elif multiple:
+            raise ValueError("Per più dispositivi MTP usa jmtpfs o volumi desktop distinti.")
         else:
             args = ["mtpfs"]
         if self.closed.is_set():
             return
-        if any(record[1] == kind for record in mounts().values()) or self.desktop_roots(kind):
+        private = {item[0] for item in self.owned.values()}
+        if any(record[1] == kind and path not in private
+               for path, record in mounts().items()) or self.desktop_roots(kind):
             return
         path = Path(tempfile.mkdtemp(prefix="drakowave-", dir=self.runtime))
         try:
@@ -160,18 +189,18 @@ class Phones:
             for kind in ("ios", "mtp"):
                 roots.update(dict.fromkeys(self.desktop_roots(kind), kind))
             self.models = {k: v for k, v in self.models.items() if k in devices and not retry}
+            external = set(roots.values())
+            self.volumes = {}
             labels = []
             for key, name in devices.items():
                 kind = key[0]
-                if key not in self.owned and kind not in roots.values():
-                    if sum(k[0] == kind for k in devices) > 1:
-                        labels.append("Collega un dispositivo per protocollo o usa il gestore file.")
-                    elif key not in self.errors or time.monotonic() >= self.errors[key][0]:
+                if key not in self.owned and kind not in external:
+                    if key not in self.errors or time.monotonic() >= self.errors[key][0]:
                         try:
                             # Serialize the final mount check across player instances.
                             with (self.runtime / "drakowave-phones.lock").open("a") as directory:
                                 fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                                self.attach(key, name)
+                                self.attach(key, name, sum(k[0] == kind for k in devices) > 1)
                             self.errors.pop(key, None)
                         except FileNotFoundError as exc:
                             self.errors[key] = time.monotonic()+60, f"Manca {exc.filename}."
@@ -184,7 +213,8 @@ class Phones:
                     entry = mounts().get(path)
                     if entry and entry[0] == identity and entry[2]:
                         roots[path] = kind
-                elif key in self.errors and kind not in roots.values():
+                        self.volumes[path] = name
+                elif key in self.errors and kind not in external:
                     labels.append(self.errors[key][1])
                 elif kind == "ios" and kind in roots.values() and sum(k[0] == kind for k in devices) == 1:
                     if key not in self.models:
@@ -193,8 +223,18 @@ class Phones:
                         except (OSError, ValueError, subprocess.SubprocessError):
                             self.models[key] = name
                     name = self.models[key]
+                if kind in external and sum(k[0] == kind for k in devices) == 1:
+                    candidates = [p for p in roots if roots[p] == kind and p not in private]
+                    if len(candidates) == 1:
+                        self.volumes[candidates[0]] = name
                 labels.append(name)
             readable = tuple(sorted(p for p in roots if os.access(p, os.R_OK | os.X_OK) and p.is_dir()))
+            for path in readable:
+                if roots[path] == "ios":
+                    model = self.volumes.get(path, "Dispositivo iOS")
+                    self.volumes[path] = model + (" · Apple · iPadOS" if model.startswith("iPad") else " · Apple · iOS")
+                else:
+                    self.volumes.setdefault(path, "Dispositivo MTP")
             if len(readable) < len(roots):
                 labels.append("Accesso negato a un volume.")
             return readable, tuple(labels)

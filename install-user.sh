@@ -20,7 +20,7 @@ for file in "$entry" "$icon" "$bin"; do
 done
 mkdir -p "$base" "$(dirname "$bin")" "$(dirname "$entry")"
 version=$(mktemp -d "$base/source.XXXXXXXX")
-for file in branding.py collections_store.py covers.py dashboard.py devices.py phones.py diagnostics.py draco.py engine.py library_store.py media_kind.py media_library.py mpris.py output_policy.py playback_queue.py player.py playlist_models.py playlist_panel.py playlists.py preferences.py settings.py themes.py tray.py updates.py video.py; do
+for file in branding.py collections_store.py covers.py dashboard.py devices.py phone-models.json phones.py diagnostics.py draco.py engine.py library_store.py media_kind.py media_library.py mpris.py output_policy.py playback_queue.py player.py playlist_models.py playlist_panel.py playlists.py preferences.py settings.py themes.py tray.py updates.py video.py; do
     install -m644 "$file" "$version/"
 done
 cp -R icons icon.png LICENSE THIRD_PARTY.md "$version/"

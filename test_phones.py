@@ -13,6 +13,7 @@ class PhoneTests(unittest.TestCase):
         self.manager.runtime = Path(self.enterContext(TemporaryDirectory()))
         self.devices = {("mtp", "usb", "1"): "Android"}
         self.table = {}
+        self.enterContext(patch("phones.shutil.which", return_value=None))
         self.enterContext(patch("phones.usb", return_value=self.devices))
         self.enterContext(patch("phones.mounts", side_effect=lambda: self.table.copy()))
         self.command = self.enterContext(patch("phones.command", side_effect=self.run_helper))
@@ -100,3 +101,26 @@ class PhoneTests(unittest.TestCase):
     def test_mountinfo(self):
         with patch.object(Path, "read_text", return_value=r"12 1 0:42 / /mnt/My\040phone ro,nosuid - fuse.ifuse ifuse rw"):
             self.assertEqual(mounts()[Path("/mnt/My phone")], ("12", "ios", True))
+
+    def test_android_names_require_vendor_and_known_model(self):
+        from phones import android_model
+        self.assertIn("Galaxy S24", android_model("04e8", "SM-S921B"))
+        self.assertIn("Pixel 8", android_model("18d1", "Pixel 8"))
+        self.assertNotIn("SM-", android_model("04e8", "SM-UNKNOWN"))
+        self.assertNotIn("Pixel", android_model("ffff", "Pixel 8"))
+
+    def test_apple_unknown_is_generic(self):
+        self.command.side_effect = ["id", "ok", "iPhone99,7"]
+        self.assertEqual(ios_device()[1], "Dispositivo iOS")
+
+    def test_two_iphones(self):
+        self.devices.clear()
+        self.devices.update({("ios", "a", "1"): "iPhone", ("ios", "b", "2"): "iPhone"})
+        with patch("phones.attribute", side_effect=lambda key, field: key[1]), patch(
+                "phones.ios_device", side_effect=lambda serial: (serial, {"a":"iPhone 17","b":"iPhone 16"}[serial])):
+            roots, _ = self.manager.poll()
+        self.assertEqual(len(roots), 2)
+        self.assertEqual(len(set(self.manager.volumes.values())), 2)
+        del self.devices["ios", "a", "1"]
+        self.assertEqual(len(self.manager.poll()[0]), 1)
+        self.assertIn("iPhone 16", next(iter(self.manager.volumes.values())))

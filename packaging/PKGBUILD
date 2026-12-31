@@ -18,7 +18,7 @@ check() {
 
 package() {
     cd "$srcdir/drakowave"
-    install -Dm644 -t "$pkgdir/usr/share/drakowave" *.py icon.png
+    install -Dm644 -t "$pkgdir/usr/share/drakowave" *.py phone-models.json icon.png
     rm "$pkgdir"/usr/share/drakowave/test_*.py
     for n in 16 24 32 48 64 128 256 512; do
         install -Dm644 "icons/$n.png" "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/drakowave.png"
