@@ -47,11 +47,6 @@ class PlaylistPanel(QWidget):
         self.selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.selector.activated.connect(self._select)
         controls.addWidget(self.selector, 1)
-        self.manage = QPushButton("Gestisci")
-        menu = QMenu(self.manage)
-        menu.aboutToShow.connect(lambda: self.populate(menu))
-        self.manage.setMenu(menu)
-        controls.addWidget(self.manage)
         lay.addLayout(controls)
         tabs = QHBoxLayout()
         tabs.setSpacing(3)
@@ -257,7 +252,7 @@ class PlaylistPanel(QWidget):
         self.remove.setText("Rimuovi" + (f" ({selected})" if selected > 1 else ""))
         empty = {"playlist": "Trascina qui audio o video", "queue": "La coda è vuota",
                  "favorites": "Nessun preferito", "history": "Nessun ascolto" if self.lib.collections.enabled
-                 else "Cronologia disattivata\nAttivala da Gestisci"}
+                 else "Cronologia disattivata\nAttivala dal menu contestuale"}
         self.empty.setText("Nessun risultato" if self.proxy.words or self.proxy.extensions else empty[self.view])
         self.empty.setVisible(not count)
 
@@ -325,22 +320,25 @@ class PlaylistPanel(QWidget):
     def save_changes(self):
         self.win.playlist_changed()
 
-    def populate(self, menu, context=False):
+    def populate(self, menu):
         menu.clear()
         pairs = self.selected()
         if pairs:
-            menu.addAction(f"Riproduci selezione ({len(pairs)})", self.play_selected)
-            menu.addAction("Riproduci dopo", lambda: self.enqueue(pairs, True))
+            menu.addAction(f"Riproduci ({len(pairs)})", self.play_selected)
+            move = menu.addMenu("Sposta in playlist") if self.view == "playlist" else None
             copy = menu.addMenu("Copia in playlist")
             for key, entry in self.lib.entries.items():
+                if move and key != self.lib.active:
+                    move.addAction(entry["name"], lambda checked=False, k=key: self.move_to(k, pairs))
                 copy.addAction(entry["name"], lambda checked=False, k=key: self.copy_to(("playlist", k), pairs))
             paths = [path for _, path in pairs]
-            menu.addAction("Copertina brani…", lambda: self.choose_art("track", paths))
+            menu.addAction("Informazioni sul brano", lambda: self.track_info(paths[0]))
+            menu.addAction("Modifica copertina…", lambda: self.choose_art("track", paths))
             menu.addAction("Ripristina copertina brani", lambda: self.set_art("track", paths, None))
             if self.view in ("playlist", "queue") and not self.search.text():
                 menu.addAction("Sposta su", lambda: self.nudge(-1))
                 menu.addAction("Sposta giù", lambda: self.nudge(1))
-            menu.addAction("Rimuovi selezione", self._remove)
+            menu.addAction("Rimuovi dalla playlist" if self.view == "playlist" else "Rimuovi selezione", self._remove)
             menu.addSeparator()
         if self.undo and self.undo[:2] == (self.destination(), self.tracks.rows):
             menu.addAction("Annulla rimozione", self.undo_remove)
@@ -355,21 +353,20 @@ class PlaylistPanel(QWidget):
                            else "Attiva cronologia", self.toggle_history)
             if self.tracks.rows:
                 menu.addAction("Cancella cronologia", self.clear_view)
-        if not context:
-            menu.addSeparator()
-            menu.addAction("Nuova playlist…", lambda: self._name("Nuova playlist"))
-            if self.view == "playlist":
-                menu.addAction("Aggiungi brani…", self.win.add_tracks)
-                menu.addAction("Rinomina…", lambda: self._name("Rinomina"))
-                menu.addAction("Duplica…", lambda: self._name("Duplica"))
-                menu.addAction("Copertina playlist…", lambda: self.choose_art("playlist", [self.lib.active]))
-                menu.addAction("Rimuovi copertina playlist", lambda: self.set_art("playlist", [self.lib.active], None))
-                menu.addAction("Esporta JSON…", self._export)
-                menu.addAction("Elimina playlist…", self._delete)
+        menu.addSeparator()
+        menu.addAction("Nuova playlist…", lambda: self._name("Nuova playlist"))
+        if self.view == "playlist":
+            menu.addAction("Aggiungi brani…", self.win.add_tracks)
+            menu.addAction("Rinomina…", lambda: self._name("Rinomina"))
+            menu.addAction("Duplica…", lambda: self._name("Duplica"))
+            menu.addAction("Copertina playlist…", lambda: self.choose_art("playlist", [self.lib.active]))
+            menu.addAction("Rimuovi copertina playlist", lambda: self.set_art("playlist", [self.lib.active], None))
+            menu.addAction("Esporta JSON…", self._export)
+            menu.addAction("Elimina playlist…", self._delete)
 
     def context_menu(self, pos):
         menu = QMenu(self.list)
-        self.populate(menu, True)
+        self.populate(menu)
         menu.exec(self.list.viewport().mapToGlobal(pos))
         menu.deleteLater()
 
@@ -530,6 +527,29 @@ class PlaylistPanel(QWidget):
         selected = {uid for uid, _ in pairs}
         indices = [i for i, row in enumerate(self.tracks.rows) if row[0] in selected]
         self.reorder(pairs, max(0, indices[0]-1) if direction < 0 else indices[-1]+2)
+
+    def track_info(self, path):
+        track = self.win.covers.get(path)
+        fields = [track.title, track.artist, track.album] if track else []
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Informazioni sul brano")
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText("\n".join(filter(None, [*fields, path])))
+        dialog.exec()
+
+    def move_to(self, key, pairs):
+        if self.view != "playlist" or key == self.lib.active or key not in self.lib.entries:
+            return
+        selected = {uid for uid, _ in pairs}
+        rows = list(zip(self.lib.current["ids"], self.lib.current["items"]))
+        paths = [path for uid, path in rows if uid in selected]
+        if len(paths) != len(selected) or not paths:
+            return
+        # Both memberships are included in the same SQLite snapshot.
+        self.lib.insert(key, paths)
+        self.lib.set_rows(self.lib.active, [row for row in rows if row[0] not in selected])
+        self.undo = None
+        self.save_changes()
 
     def copy_to(self, dest, pairs, before=None):
         view, key = dest

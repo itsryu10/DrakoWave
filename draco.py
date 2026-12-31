@@ -73,7 +73,6 @@ class Navigation:
         self.play = win._button("▶", "Riproduci risultati", self.play_visible)
         self.play.setFixedSize(36, 36)
         p.head.insertWidget(3, self.play)
-        p.head.insertWidget(4, p.manage)
         self.columns = Columns()
         p.layout().insertWidget(p.layout().indexOf(p.list), self.columns)
         self.fade = QGraphicsOpacityEffect(self.lists)
@@ -213,11 +212,8 @@ class Navigation:
             w.root_view.layout().insertWidget(0, w.titlebar)
             w.titlebar.layout().setContentsMargins(0, 0, 0, 0)
             p.title.setToolTip("")
-            p.controls.addWidget(p.manage)
-            p.manage.setStyleSheet("")
             p.selector.setStyleSheet("")
             return
-        p.head.insertWidget(4, p.manage)
         accent, on = w.th[5:]
         fg = w._rgba(255)
         faint = w._rgba(24)
@@ -243,7 +239,6 @@ class Navigation:
         for catalog in self.catalogs.values():
             catalog.scan()
         self.play.setStyleSheet(f"background:{accent};color:{on};border-radius:18px")
-        p.manage.setStyleSheet(f"QPushButton{{color:{fg};background:{faint};border-radius:7px;padding:7px 16px 7px 7px}}")
         p.selector.setStyleSheet(f"QComboBox{{color:{fg};background:{faint};padding:4px}}")
         self.columns.setFixedHeight(23)
         w.centralWidget().layout().insertWidget(0, w.titlebar)

@@ -171,7 +171,7 @@ class RenderingTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(p.isHidden())
         self.assertTrue(nav.shelf.isHidden())
-        self.assertFalse(p.manage.isVisible())
+        self.assertFalse(hasattr(p, "manage"))
         self.assertTrue(nav.catalogs["Video"].isVisible())
         self.assertEqual(nav.catalogs["Video"].list.count(), 0)
         nav.links["Musica"][0].click()

@@ -248,13 +248,20 @@ class AdvancedTests(unittest.TestCase):
         self.select(0, 1)
         p.nudge(1)
         self.assertEqual(w.playlist, self.paths)
-        menu = p.manage.menu()
+        menu = player.QMenu(p)
         p.populate(menu)
         copy = next(a.menu() for a in menu.actions() if a.text() == "Copia in playlist")
         next(a for a in copy.actions() if a.text() == "Altra").trigger()
         entry = self.restored().entries[other]
         self.assertEqual(entry["items"], [self.paths[0]] * 2)
         self.assertEqual(len(set(entry["ids"])), 2)
+        move = next(a.menu() for a in menu.actions() if a.text() == "Sposta in playlist")
+        queue = w.queue.items
+        move.actions()[0].trigger()
+        restored = self.restored()
+        self.assertEqual(restored.entries[other]["items"], [self.paths[0]] * 4)
+        self.assertEqual(len(restored.entries[first]["items"]), len(self.paths)-2)
+        self.assertEqual(w.queue.items, queue)
 
     def test_cancel_import_and_ignore_stale_search(self):
         p = self.panel
