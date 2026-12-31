@@ -38,6 +38,7 @@ class Dashboard(QWidget):
         self.cards.itemClicked.connect(self.visit)
         self.cards.itemActivated.connect(self.visit)
         layout.addWidget(self.cards)
+        self.cards.setSpacing(5)
         self.timer = QTimer(self, singleShot=True, interval=300)
         self.timer.timeout.connect(self.refresh)
         effect = QGraphicsOpacityEffect(hero)
@@ -46,6 +47,7 @@ class Dashboard(QWidget):
         self.fade.setDuration(180)
         self.fade.setStartValue(.65)
         self.fade.setEndValue(1.)
+        effect.setOpacity(1.)
 
     def about(self):
         QMessageBox.about(self, "Informazioni", f"DrakoWave {VERSION}\nGPL-3.0-only\nitsryu10 · OpenAI ChatGPT · Codex")

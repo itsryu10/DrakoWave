@@ -339,7 +339,7 @@ class Preferences(QDialog):
         self.set("video_folders" if video else "folders", [box.itemText(i) for i in range(box.count())])
         nav = self.w.navigation
         label = "Video" if video else "Musica"
-        if nav.active == label:
+        if nav.active in (label, "Home"):
             nav.catalogs[label].scan()
 
     def scan_video(self):
