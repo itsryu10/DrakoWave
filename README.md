@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.png" width="128" height="128" alt="DrakoWave logo">
+  <img src="DrakoWave-logo.png" width="128" height="128" alt="DrakoWave logo">
 </p>
 
 <h1 align="center">DrakoWave</h1>
@@ -18,7 +18,7 @@
 DrakoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
 
 > [!IMPORTANT]
-> **Private RC1 candidate.** The AppImage is intended as the primary download after release review. [Launch and rollback guide](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md). The approved dragon artwork is pending. The screenshot and build still show the previous icon.
+> **Private RC1 candidate.** The AppImage is intended as the primary download after release review. [Launch and rollback guide](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md).
 
 [Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
 

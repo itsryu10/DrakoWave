@@ -1,7 +1,6 @@
 # DrakoWave v0.2.0-beta RC1
 
-Private release draft covering changes since v0.1.0-beta. The approved red dragon
-logo is still needed. The current capture shows the previous icon.
+Private release draft covering changes since v0.1.0-beta. The approved dragon logo appears on Home and in About. A text-free variant serves small desktop and tray icons.
 
 ![Extended Home with a synthetic video](docs/home.png)
 ![Blue test frame after seeking, with subtitles and track selectors](docs/video.png)
@@ -39,7 +38,7 @@ logo is still needed. The current capture shows the previous icon.
 
 ## Verification and limits
 
-85 automated tests passed. On CachyOS, live source tests sampled red and blue
+86 automated tests passed. On CachyOS, live source tests sampled red and blue
 frames before and after seeking on Wayland and XWayland, including full screen,
 audio track switching, subtitle selection, volume changes and chapter detection.
 The AAC test tracks contained silence. The tray was detected.

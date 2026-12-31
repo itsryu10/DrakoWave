@@ -4,7 +4,8 @@
 
 - DrakoWave branding, a separate extended Home, asynchronous artwork in Music and album search.
 - Qt OpenGL now renders libmpv frames directly. Double-click toggles full screen, idle controls hide and the seek slider requests precise positions.
-- Added 3GP recognition, live framebuffer checks and a private AppImage recipe. Binary updates remain disabled pending signatures. The official logo and distribution clearance are still pending.
+- Added 3GP recognition, live framebuffer checks and a private AppImage recipe. Binary updates remain disabled pending signatures. Distribution clearance remains pending.
+- Added the official dragon logo and a text-free variant for small icons.
 - Top navigation replaces the sidebar. Music and video now have independent folder catalogs with stream inspection, search, refresh and cached video thumbnails.
 - Nine palettes across all skins, percentage transparency, rename and removal of personal combinations.
 - Live media diagnostics, chapter selection, additional local formats, optional passthrough, audio continuity settings, VA-API selection, synchronization and HDR tone-mapping controls.
