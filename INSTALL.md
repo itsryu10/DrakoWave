@@ -36,16 +36,24 @@ Close the player and run `./uninstall-user.sh` in the release directory. It veri
 
 ## USB support
 
-The Arch package declares usbmuxd, libimobiledevice, ifuse and mtpfs dependencies.
-The per-user installer checks iOS tools. The desktop must provide usbmuxd with
-USB activation, libimobiledevice and ifuse. A user-only installation cannot
-provision the system service. On Arch with pacman, curl, bsdtar, FUSE 2 and
-libmtp, if mtpfs is missing, the installer downloads mtpfs and libid3tag from
-the configured extra repository over HTTPS. It verifies both SHA-256 digests
-against the local package database and extracts them only into the new
-application version. No package is downloaded during playback.
+The player needs Python, the imports in requirements.txt, libmpv, ffmpeg and
+ffprobe. USB support is optional. On Arch and CachyOS, the interactive
+installer lists missing tools and offers to install the corresponding
+official **extra** packages via pacman. Only an explicit yes starts sudo.
+Declining, running non-interactively or a package error leaves the player
+usable. No service is enabled by the installer. Previous private MTP helpers
+are retained during upgrades without any download.
 
-Connect one device per protocol. Unlock it and allow computer access or select
-Android file transfer. **Dispositivi → Aggiorna** retries failed access. If
-Dolphin already owns an MTP session without a visible filesystem, close that
-session and retry. DrakoWave never remounts or unmounts a desktop volume.
+- For iOS, use usbmuxd with USB activation, libimobiledevice and ifuse.
+  Unlock the phone and confirm Trust. If pairing fails, reconnect with a
+  data cable and select **Dispositivi → Aggiorna**.
+- For Android, select File Transfer. Use mtpfs or jmtpfs and FUSE.
+  For several simultaneous MTP sessions use jmtpfs or separate desktop
+  mounts. A charging-only connection provides no files.
+- On other distributions install equivalent tools through the distribution
+  package manager. On Debian the iOS utilities are in libimobiledevice-utils.
+  If Dolphin holds an exclusive session without exposing files, close it
+  and retry. Existing desktop mounts keep their permissions. DrakoWave
+  only reads them and never detaches them.
+
+Authorization cannot expose private app storage or make protected music playable.
