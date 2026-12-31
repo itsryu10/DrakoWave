@@ -57,3 +57,15 @@ GPL/LGPL options for Qt and mpv. These are package-level declarations.
 The earlier bundled build remains blocked. Before publishing this new package,
 confirm the precise PyQt and Qt module terms, artwork provenance, corresponding
 source and rebuild materials. Keep the GPL-3.0-only project license and credits.
+
+## RC1 private AppImage audit
+
+This separate onedir build bundles Python, PyQt6, Qt plugins, libmpv, FFmpeg,
+ffprobe and their dependencies with a type 2 AppImage runtime. The host-library
+notes above apply to earlier recipes. The builder reports GPL-3.0-only for
+FFmpeg, with GPL and version3 enabled, and GPL-2.0-only package labels for
+x264 and xvidcore. Resolve these labels against exact upstream revisions and
+linked files before considering distribution. Check all remaining dependencies,
+runtime, plugins and embedded Python modules too. The package inventory does
+not establish compatibility. Matching sources, notices and tested replacement
+instructions remain outstanding. Keep this image private.
