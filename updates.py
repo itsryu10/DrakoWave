@@ -166,18 +166,7 @@ class UpdateDialog(QDialog):
             return
         if silent:
             self.show()
-        self.status.setText(f"Disponibile {self.tag}")
-        if os.getenv("APPIMAGE") or getattr(sys, "frozen", False):
-            asset = f"DrakoWave-{self.tag}-x86_64.AppImage"
-            available = any(a.get("name") == asset for a in release.get("assets", []))
-            message = asset if available else "AppImage non ancora disponibile"
-            self.status.setText(f"{message}. Firma ufficiale non configurata. Aggiornamento automatico disabilitato. Conserva la versione precedente.")
-            return
-        if not (HERE / "release.pem").is_file() or (ROOT / "current").resolve() != HERE:
-            self.status.setText(f"Disponibile {self.tag}. Installazione gestita o chiave ufficiale assente. Usa il metodo di installazione originale.")
-            return
-        self.base = f"https://github.com/{REPO}/releases/download/{self.tag}/"
-        self.install.show()
+        self.status.setText(f"Disponibile {self.tag}. Installazione automatica disattivata nella beta. Consulta le note di rilascio.")
 
     def download(self):
         if self.install.isHidden() or self.busy:
