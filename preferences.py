@@ -190,7 +190,7 @@ class Preferences(QDialog):
         self.form.addRow(label, box)
 
     def set(self, key, value, engine=False):
-        if engine:
+        if engine and not (key == "video_aspect_override" and self.w.video.isFullScreen()):
             try:
                 apply_engine(self.w.p, {**self.data, key: value}, key)
             except Exception as exc:

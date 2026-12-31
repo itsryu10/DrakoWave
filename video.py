@@ -2,9 +2,9 @@
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QShortcut, QKeySequence, QColor
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QComboBox, QSlider, QPushButton)
+                             QComboBox, QSlider, QPushButton, QGraphicsOpacityEffect, QApplication, QSizePolicy)
 import mpv
-from PyQt6.QtCore import QTimer, pyqtSignal
+from PyQt6.QtCore import QTimer, pyqtSignal, QEvent, QPropertyAnimation
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 
 
@@ -48,80 +48,235 @@ class VideoSurface(QOpenGLWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             self.window().full()
 
+    def mousePressEvent(self, event):
+        window = self.window()
+        if event.button() == Qt.MouseButton.LeftButton and not window.isFullScreen():
+            edges = self.edges(event.position())
+            if edges:
+                window.windowHandle().startSystemResize(edges)
+            else:
+                self.origin = event.position()
+
+    def edges(self, pos):
+        edges = Qt.Edge(0)
+        if pos.x() < 7:
+            edges |= Qt.Edge.LeftEdge
+        elif pos.x() > self.width() - 7:
+            edges |= Qt.Edge.RightEdge
+        if pos.y() < 7:
+            edges |= Qt.Edge.TopEdge
+        elif pos.y() > self.height() - 7:
+            edges |= Qt.Edge.BottomEdge
+        return edges
+
     def mouseMoveEvent(self, event):
-        self.window().reveal()
-
-
+        window = self.window()
+        window.reveal()
+        if window.isFullScreen():
+            return
+        edges = self.edges(event.position())
+        shape = Qt.CursorShape
+        edge = Qt.Edge
+        if edges in (edge.TopEdge | edge.LeftEdge, edge.BottomEdge | edge.RightEdge):
+            self.setCursor(shape.SizeFDiagCursor)
+        elif edges in (edge.TopEdge | edge.RightEdge, edge.BottomEdge | edge.LeftEdge):
+            self.setCursor(shape.SizeBDiagCursor)
+        elif edges & (edge.TopEdge | edge.BottomEdge):
+            self.setCursor(shape.SizeVerCursor)
+        elif edges:
+            self.setCursor(shape.SizeHorCursor)
+        if event.buttons() & Qt.MouseButton.LeftButton and getattr(self, "origin", None) is not None:
+            if (event.position() - self.origin).manhattanLength() >= QApplication.startDragDistance():
+                self.origin = None
+                window.windowHandle().startSystemMove()
 
 
 class VideoWindow(QWidget):
     def __init__(self, win, fmt):
-        super().__init__(win, Qt.WindowType.Window)
+        super().__init__(win, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.win, self.fmt = win, fmt
-        self.resize(960, 600)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        win.vw.setStyleSheet("background:black")
-        layout.addWidget(win.vw, 1)
+        self.setMinimumSize(480, 270)
+        self.resize(960, 540)
+        # Keep the GL surface independent of the overlay's visibility and size.
+        win.vw.setParent(self)
+        self.controls = QWidget(self, objectName="transport")
+        self.controls.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        layout = QVBoxLayout(self.controls)
+        layout.setContentsMargins(16, 10, 16, 12)
+        layout.setSpacing(6)
         self.seek = QSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 1000)
+        self.seek.setAccessibleName("Posizione")
         self.seek.sliderReleased.connect(lambda: win._seek_to_val(self.seek.value()))
-        self.controls = QWidget()
-        layout.addWidget(self.controls)
-        layout = QVBoxLayout(self.controls)
-        self.idle = QTimer(self, singleShot=True, interval=2800)
-        self.idle.timeout.connect(self.conceal)
         layout.addWidget(self.seek)
-        row = QHBoxLayout()
-        layout.addLayout(row)
+        self.transport = QHBoxLayout()
+        self.tracks = QHBoxLayout()
+        layout.addLayout(self.transport)
+        layout.addLayout(self.tracks)
         self.play = win._button("▶", "Play / Pausa", win.toggle)
+        self.play.setObjectName("play")
         self.time = QLabel()
-        self.audio, self.subs = QComboBox(), QComboBox()
-        self.chapters = QComboBox()
-        self.chapters.setMaximumWidth(145)
+        self.audio, self.subs, self.chapters = QComboBox(), QComboBox(), QComboBox()
+        self.boxes = (self.audio, self.subs, self.chapters)
         self.chapters.setToolTip("Capitoli")
         self.chapters.activated.connect(lambda i: setattr(win.p, "chapter", i))
         for box, prop, name in ((self.audio, "aid", "Audio"), (self.subs, "sid", "Sottotitoli")):
             box.setAccessibleName(name)
             box.setToolTip(name)
-            box.setMaximumWidth(195)
             box.activated.connect(lambda _, b=box, p=prop: self.select(b, p))
-        volume = QSlider(Qt.Orientation.Horizontal)
-        volume.setRange(0, 100)
-        volume.setValue(80)
-        volume.setMaximumWidth(140)
-        volume.valueChanged.connect(win.vs.setValue)
-        win.vs.valueChanged.connect(volume.setValue)
-        for widget in (self.play, self.time, self.audio, self.subs, self.chapters, QLabel("Volume"), volume,
-                       win._button("ⓘ", "Diagnostica", win.diagnostics.show),
-                       win._button("⛶", "Schermo intero (F)", self.full)):
-            row.addWidget(widget)
-        for key, fn in (("F", self.full), ("Esc", self.showNormal), ("Space", win.toggle)):
+        for box in self.boxes:
+            box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            box.setMinimumWidth(75)
+            self.tracks.addWidget(box, 1)
+        self.volume = QSlider(Qt.Orientation.Horizontal)
+        self.volume.setAccessibleName("Volume")
+        self.volume.setRange(0, 100)
+        self.volume.setValue(win.vs.value())
+        self.volume.setMaximumWidth(110)
+        self.volume.valueChanged.connect(win.vs.setValue)
+        win.vs.valueChanged.connect(self.volume.setValue)
+        self.buttons = (self.play, win._button("ⓘ", "Diagnostica", win.diagnostics.show),
+                        win._button("⛶", "Schermo intero (F)", self.full),
+                        win._button("×", "Chiudi video", self.close))
+        for button in self.buttons:
+            button.setFixedSize(34, 34)
+        for widget in (self.play, self.time, QLabel("Vol"), self.volume, *self.buttons[1:]):
+            self.transport.addWidget(widget)
+        self.transport.insertStretch(2, 1)
+        self.wide = False
+        self.idle = QTimer(self, singleShot=True, interval=3000)
+        self.idle.timeout.connect(self.conceal)
+        self.effect = QGraphicsOpacityEffect(self.controls)
+        self.controls.setGraphicsEffect(self.effect)
+        self.effect.setOpacity(1.)
+        self.fade = QPropertyAnimation(self.effect, b"opacity", self)
+        self.fade.setDuration(150)
+        self.fade.finished.connect(self.finish_fade)
+        for widget in (self.controls, *self.controls.findChildren(QWidget)):
+            widget.setMouseTracking(True)
+            widget.installEventFilter(self)
+        for key, fn in (("F", self.full), ("Esc", self.exit_full), ("Space", win.toggle)):
             QShortcut(QKeySequence(key), self).activated.connect(fn)
+
+    def resizeEvent(self, event):
+        self.win.vw.setGeometry(self.rect())
+        self.place_controls()
+        super().resizeEvent(event)
+
+    def place_controls(self):
+        width = min(1120, self.width() - 32)
+        wide = width >= 820
+        if wide != self.wide:
+            self.wide = wide
+            for box in self.boxes:
+                if wide:
+                    self.transport.insertWidget(self.transport.indexOf(self.volume) - 1, box, 2)
+                else:
+                    self.tracks.addWidget(box, 1)
+        height = self.controls.sizeHint().height()
+        self.controls.setGeometry((self.width()-width)//2, self.height()-height-18, width, height)
+        if self.isVisible() and self.controls.isVisible():
+            self.position_subtitles()
+
+    def position_subtitles(self):
+        # Reserve space for ordinary text subtitles without resizing the video.
+        position = max(40, round(100 * self.controls.y() / self.height()))
+        if self.subs.count() > 1 and self.win.p.sub_pos != position:
+            self.win.p.sub_pos = position
+
+    def hideEvent(self, event):
+        self.idle.stop()
+        self.fade.stop()
+        if not self.win._closing and hasattr(self.win, "p"):
+            self.win.p.sub_pos = 100
+            if self.isFullScreen():
+                self.win.p.video_aspect_override = self.win.prefs.get("video_aspect_override", "-1")
+        super().hideEvent(event)
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress,
+                            QEvent.Type.MouseButtonRelease, QEvent.Type.Wheel, QEvent.Type.KeyPress):
+            self.reveal()
+        return super().eventFilter(obj, event)
 
     def select(self, box, prop):
         value = box.currentData()
         setattr(self.win.p, prop, value)
         if prop == "sid" and value != "no":
             self.win.p.sub_visibility = True
-
+        self.reveal()
 
     def restyle(self):
         w = self.win
-        self.setStyleSheet(f"QWidget{{background:{QColor(*w.th[2][:3]).name()};color:{w._rgba(255)}}}"
-                           f"QPushButton{{background:{w.th[5]};color:{w.th[6]};padding:8px;border-radius:6px}}")
-        self.seek.setStyleSheet(w.sl.styleSheet())
+        r, g, b, alpha = w.th[2]
+        accent, on = w.th[5:]
+        radius = {"vetro": 20, "ipod_classic": 26, "ipod_nano": 18, "barra": 12}[w.theme_mode]
+        self.controls.setStyleSheet(f"""
+            #transport {{background:rgba({r},{g},{b},{alpha});border:1px solid {w._rgba(45)};border-radius:{radius}px}}
+            QLabel, QPushButton, QComboBox {{color:{w._rgba(255)};font-size:13px}}
+            QPushButton, QComboBox {{background:{w._rgba(26)};border:none;border-radius:10px;padding:7px}}
+            QPushButton {{font-size:18px}}
+            QPushButton#play, QPushButton:hover, QComboBox:hover {{background:{accent};color:{on}}}
+            QPushButton#play {{border-radius:17px;font-size:15px}}
+            QComboBox QAbstractItemView {{background:{QColor(r,g,b).name()};color:{w._rgba(255)};
+                selection-background-color:{accent};selection-color:{on};border:1px solid {accent}}}
+        """)
+        for slider in (self.seek, self.volume):
+            slider.setStyleSheet(w.sl.styleSheet())
+        self.place_controls()
+
+    def interacting(self):
+        return (self.seek.isSliderDown() or self.volume.isSliderDown()
+                or any(button.isDown() for button in self.buttons)
+                or any(box.view().isVisible() for box in self.boxes)
+                or self.controls.underMouse() and bool(QApplication.mouseButtons()))
+
+    def animate(self, target):
+        self.fade.stop()
+        self.fade.setStartValue(self.effect.opacity())
+        self.fade.setEndValue(target)
+        self.fade.start()
 
     def conceal(self):
-        if self.win.vw.underMouse() and not any(b.view().isVisible() for b in (self.audio, self.subs, self.chapters)):
+        if self.interacting():
+            self.idle.start()
+        else:
+            self.animate(0.)
+
+    def finish_fade(self):
+        if self.effect.opacity() == 0:
+            if self.interacting():
+                self.reveal()
+                return
             self.controls.hide()
+            self.win.p.sub_pos = 100
+            self.win.vw.setCursor(Qt.CursorShape.BlankCursor)
 
     def reveal(self):
-        self.controls.show()
+        self.win.vw.unsetCursor()
+        if self.controls.isHidden():
+            self.controls.show()
+            self.place_controls()
+        fading_out = self.fade.endValue() == 0
+        stopped = self.fade.state() == self.fade.State.Stopped
+        if fading_out or (stopped and self.effect.opacity() < 1):
+            self.animate(1.)
         self.idle.start()
 
     def full(self):
-        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        if self.isFullScreen():
+            self.exit_full()
+            return
+        self.previous_state = self.windowState()
+        self.win.p.video_aspect_override = "-1"
+        self.showFullScreen()
+        self.reveal()
+
+    def exit_full(self):
+        if self.isFullScreen():
+            self.setWindowState(self.previous_state)
+            self.win.p.video_aspect_override = self.win.prefs.get("video_aspect_override", "-1")
+            self.reveal()
 
     def loaded(self):
         tracks = self.win.p.track_list
@@ -144,7 +299,10 @@ class VideoWindow(QWidget):
             self.chapters.addItem(chapter.get("title") or f"Capitolo {i+1}")
         self.chapters.setVisible(self.chapters.count() > 0)
         self.setWindowTitle("DrakoWave · " + self.win.lt.text())
+        if self.isFullScreen():
+            self.win.p.video_aspect_override = "-1"
         self.show()
+        self.place_controls()
         self.reveal()
 
     def sync(self, pos, duration):
