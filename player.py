@@ -445,7 +445,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.dial.update()
         for w in (self.bmenu, self.btheme2): w.setVisible(wheel)
         for w in (self.bpl, self.btheme): w.setVisible(not wheel)
-        self.btheme.setText("Impostazioni")
+        self.btheme.setText("⚙" if self.expanded else "Impostazioni")
         self.lb.setVisible(not wheel)
         self._style_cover(); self.pl_panel.restyle()
         self.root_view.setVisible(skin != "barra"); self.bar.setVisible(skin == "barra"); self.bar.restyle()
@@ -719,7 +719,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self.covers.scrolled()
 
     def _refresh_playlist(self):
-        if not self.pl_panel.isHidden(): self.pl_panel.refresh()
+        if not self.pl_panel.isHidden():
+            self.pl_panel.refresh()
+        elif self.navigation.active == "Home":
+            self.navigation.sync()
     @property
     def playlist(self):
         return self.library.current["items"]
@@ -737,8 +740,6 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.covers.custom = self.library.collections.artwork
         # Navigation and edits never take ownership of the current mpv load.
         self.pl_panel.refresh_selector()
-        if self.navigation.active == "Home":
-            self.navigation.sync()
         self._refresh_playlist()
         self._sync_mpris()
         self._autosave()
@@ -789,8 +790,6 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             QMessageBox.warning(self, "Errore archivio playlist",
                                 f"Modifiche non salvate. Puoi esportare la playlist in JSON.\n{exc}")
         self.pl_panel.refresh_selector()
-        if self.navigation.active == "Home":
-            self.navigation.sync()
         self._refresh_playlist()
 
     def toggle_rep(self):
@@ -804,7 +803,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         if dur:
             target = (val / 1000.0) * dur
             try:
-                self.p.seek(target, reference="absolute")
+                self.p.seek(target, reference="absolute", precision="exact")
             except Exception:
                 self.p.time_pos = target
             self._restored_idle = False
@@ -903,4 +902,5 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.vw.release()
         self.p.terminate(); super().closeEvent(e)
 if __name__ == "__main__":
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv); app.setDesktopFileName("drakowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())

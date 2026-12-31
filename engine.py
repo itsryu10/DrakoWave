@@ -21,6 +21,7 @@ class PlaybackMixin:
         from PyQt6.QtWidgets import QApplication
         if QApplication.platformName() in ("wayland", "xcb", "wayland-egl"):
             # Create the render context before the first load, even for a hidden window.
+            self.video.winId()
             self.vw.engine = self.p
             self.vw.grabFramebuffer()
         self.p.volume = 80
