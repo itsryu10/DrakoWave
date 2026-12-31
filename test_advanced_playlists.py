@@ -40,6 +40,7 @@ class AdvancedTests(unittest.TestCase):
         w._handle_playback((1, None, None, None))
         if not w.expanded:
             w.toggle_playlist()
+        w.navigation.open("Playlist")
         self.panel = w.pl_panel
         w.show()
         self.app.processEvents()

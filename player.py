@@ -737,6 +737,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.covers.custom = self.library.collections.artwork
         # Navigation and edits never take ownership of the current mpv load.
         self.pl_panel.refresh_selector()
+        if self.navigation.active == "Home":
+            self.navigation.sync()
         self._refresh_playlist()
         self._sync_mpris()
         self._autosave()
@@ -787,6 +789,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             QMessageBox.warning(self, "Errore archivio playlist",
                                 f"Modifiche non salvate. Puoi esportare la playlist in JSON.\n{exc}")
         self.pl_panel.refresh_selector()
+        if self.navigation.active == "Home":
+            self.navigation.sync()
         self._refresh_playlist()
 
     def toggle_rep(self):

@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 
 AUDIO_EXTS = set(".mp3 .flac .wav .ogg .oga .m4a .opus .aac .wma .alac .aif .aiff .aifc .ape .wv .dsd .dsf .dff .ac3 .eac3 .dts .mka .thd".split())
-VIDEO_EXTS = set(".mp4 .mkv .avi .webm .mov .m4v .wmv .flv .mpeg .mpg .ts .mts .m2ts .vob .ogv".split())
+VIDEO_EXTS = set(".mp4 .mkv .avi .webm .mov .m4v .wmv .flv .mpeg .mpg .ts .mts .m2ts .vob .3gp .ogv".split())
 
 
 @lru_cache(maxsize=8192)
@@ -13,7 +13,7 @@ def probe(path, stamp):
     try:
         result = subprocess.run(
             ["ffprobe", "-v", "error", "-protocol_whitelist", "file",
-             "-show_entries", "format=format_name,duration:stream=index,codec_type,codec_name,width,height,pix_fmt,color_transfer,color_primaries,bits_per_raw_sample,bits_per_sample,sample_rate,channels:stream_disposition=attached_pic,still_image,timed_thumbnails:stream_side_data",
+             "-show_entries", "format=format_name,duration:format_tags=album:stream=index,codec_type,codec_name,width,height,pix_fmt,color_transfer,color_primaries,bits_per_raw_sample,bits_per_sample,sample_rate,channels:stream_disposition=attached_pic,still_image,timed_thumbnails:stream_side_data",
              "-of", "json", "-i", path],
             capture_output=True, timeout=8, check=True)
         data = json.loads(result.stdout)

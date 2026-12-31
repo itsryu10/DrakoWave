@@ -1,4 +1,5 @@
 """Navigation for the extended layouts. The existing playlist panel owns edits."""
+from dashboard import Dashboard
 from media_library import Catalog
 from PyQt6.QtCore import Qt, QSize, QPropertyAnimation
 from PyQt6.QtGui import QIcon, QPixmap, QColor, QPainter, QLinearGradient
@@ -82,7 +83,9 @@ class Navigation:
         self.animation.setDuration(145)
         self.animation.setStartValue(.55)
         self.animation.setEndValue(1.)
-        self.active = "Playlist"
+        self.active = "Home"
+        self.home = Dashboard(self)
+        layout.insertWidget(1, self.home, 1)
 
     def play_visible(self):
         p = self.panel
@@ -94,6 +97,8 @@ class Navigation:
 
     def open(self, name):
         self.active = name
+        if name == "Home":
+            self.home.fade.start()
         self.resize()
         if name in self.catalogs:
             self.catalogs[name].scan()
@@ -155,6 +160,7 @@ class Navigation:
                 p.icon.setPixmap(icon.pixmap(48, 48))
                 p.icon.show()
         self.filter()
+        self.home.refresh()
         scroll.setValue(offset)
 
     def resize(self):
@@ -163,7 +169,8 @@ class Navigation:
         for label, (button, icon) in self.links.items():
             button.setText(f"{icon}   {label}")
             button.setChecked(label == self.active)
-        browsing = self.active in self.catalogs
+        browsing = self.active != "Playlist"
+        self.home.setVisible(self.active == "Home")
         video = self.active == "Video"
         self.win.root_view.setVisible(not video and self.win.theme_mode != "barra")
         self.win.bar.setVisible(not video and self.win.theme_mode == "barra")
@@ -187,6 +194,7 @@ class Navigation:
             catalog.hide()
         p.setVisible(enabled and self.active not in self.catalogs)
         self.enabled = enabled
+        self.home.hide()
         self.rail.setVisible(enabled)
         self.shelf.setVisible(enabled and self.active not in self.catalogs)
         self.play.setVisible(enabled)
@@ -227,6 +235,13 @@ class Navigation:
         """
         for widget in (self.rail, self.shelf, *self.catalogs.values()):
             widget.setStyleSheet(css)
+        self.home.setStyleSheet(css + f"""
+            #hero {{border-radius:18px;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 {tint},stop:1 {faint})}}
+            QPushButton#stat, QListWidget::item {{background:{faint};border-radius:12px;font-weight:bold}}
+            QPushButton#stat:hover, QListWidget::item:hover {{background:{tint}}}
+        """)
+        for catalog in self.catalogs.values():
+            catalog.scan()
         self.play.setStyleSheet(f"background:{accent};color:{on};border-radius:18px")
         p.manage.setStyleSheet(f"QPushButton{{color:{fg};background:{faint};border-radius:7px;padding:7px 16px 7px 7px}}")
         p.selector.setStyleSheet(f"QComboBox{{color:{fg};background:{faint};padding:4px}}")

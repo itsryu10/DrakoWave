@@ -41,7 +41,7 @@ def cached_track(path, kind):
     key = hashlib.sha256(os.fsencode(path)).hexdigest()
     directory = Path.home() / ".cache/drakowave/catalog" / key[:2]
     cache = directory / key
-    revision = [stat.st_mtime_ns, stat.st_size]
+    revision = [2, stat.st_mtime_ns, stat.st_size]
     try:
         with cache.open("rb") as source:
             data = json.loads(source.readline())
@@ -53,6 +53,8 @@ def cached_track(path, kind):
     if kind not in info or (kind == "audio" and "video" in info):
         return None
     track = info[kind]
+    if kind == "audio":
+        track = dict(track, album=info.get("tags", {}).get("album"))
     image = preview(path, track["index"]) if kind == "video" else None
     duration = info.get("duration")
     if image or kind == "audio":
@@ -162,6 +164,7 @@ class Catalog(QWidget):
         self.kind = "video" if video else "audio"
         self.token = Event()
         self.snapshot = None
+        self.albums = {}
         layout = QVBoxLayout(self)
         header = QHBoxLayout()
         self.status = QLabel()
@@ -203,6 +206,8 @@ class Catalog(QWidget):
         if not self.video:
             self.by_path.clear()
         self.list.clear()
+        self.albums.clear()
+        self.win.navigation.home.schedule()
         self.status.setText("Scansione…")
         kind = self.kind
 
@@ -260,9 +265,15 @@ class Catalog(QWidget):
                     item.setIcon(QIcon(pix))
             else:
                 self.by_path[path] = item
+                album = track.get("album")
+                if album:
+                    self.albums[album] = True
+                    text += "   ·   " + album
+                    item.setText(text)
             self.list.addItem(item)
             item.setHidden(self.search.text().casefold() not in text.casefold())
         count = self.list.count()
+        self.win.navigation.home.schedule()
         title = "Video" if self.video else "Musica"
         self.status.setText(f"{title} · {count}" + ("" if done else " · scansione…"))
         if done and not count:

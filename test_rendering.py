@@ -161,6 +161,22 @@ class RenderingTests(unittest.TestCase):
         self.assertTrue(nav.rail.isHidden())
         self.assertEqual(p.width(), 300)
 
+    def test_home_cards(self):
+        w = self.win
+        if not w.expanded:
+            w.toggle_playlist()
+        nav = w.navigation
+        self.assertEqual(nav.active, "Home")
+        self.assertIn("DrakoWave", w.windowTitle())
+        w.library.create("Test")
+        w.playlist_changed()
+        self.assertEqual(nav.home.cards.count(), len(w.library.entries))
+        nav.home.visit(nav.home.cards.item(0))
+        self.assertFalse(w.pl_panel.isHidden())
+        nav.open("Home")
+        nav.home.buttons["Musica"].click()
+        self.assertEqual(nav.active, "Musica")
+
     def test_preferences_presets_and_mode(self):
         from preferences import Preferences
         w = self.win
@@ -188,7 +204,8 @@ class RenderingTests(unittest.TestCase):
             else:
                 self.assertLess(w.width(), 500)
             w.toggle_playlist()
-            self.assertFalse(w.pl_panel.isHidden())
+            self.assertFalse(w.navigation.home.isHidden())
+            self.assertTrue(w.pl_panel.isHidden())
         self.assertIs(w.p, engine)
         engine.command.assert_not_called()
         dialog.close()
