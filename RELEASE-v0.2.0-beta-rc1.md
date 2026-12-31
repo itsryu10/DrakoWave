@@ -25,8 +25,10 @@ Private release draft covering changes since v0.1.0-beta. The approved dragon lo
 
 - The dedicated Qt video window renders libmpv directly into its OpenGL
   framebuffer. This fixes the separate MPV window and black embedded area
-  seen on Wayland. Double-click or press F for full screen. Move the pointer
-  to reveal controls. Select audio, subtitles and chapters or seek precisely.
+  seen on Wayland. Double-click or press F for edge-to-edge full screen with
+  the original aspect ratio. Esc restores the window. Skin-matched controls
+  overlay the image and disappear with the cursor after three idle seconds.
+  Move the pointer to select audio, subtitles and chapters or seek precisely.
 - Explore audio device selection, normalization, ReplayGain, equalization,
   gapless settings and optional passthrough. Video settings include hardware
   decoding, synchronization and tone mapping. Ctrl+I opens live diagnostics.

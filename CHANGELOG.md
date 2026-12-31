@@ -2,6 +2,7 @@
 
 ## v0.2.0-beta RC1 (local candidate)
 
+- Frameless video now uses the full viewport. Skin-matched playback controls fade over the image without resizing it. Esc restores windowed playback.
 - DrakoWave branding, a separate extended Home, asynchronous artwork in Music and album search.
 - Qt OpenGL now renders libmpv frames directly. Double-click toggles full screen, idle controls hide and the seek slider requests precise positions.
 - Added 3GP recognition, live framebuffer checks and a private AppImage recipe. Binary updates remain disabled pending signatures. Distribution clearance remains pending.
