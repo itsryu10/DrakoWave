@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="RELEASE-v0.1.0-beta.md"><img src="https://img.shields.io/badge/version-v0.1.0--beta-7957d5" alt="Version v0.1.0-beta"></a>
+  <a href="RELEASE-v0.2.0-beta-rc1.md"><img src="https://img.shields.io/badge/version-v0.2.0--beta--rc1-7957d5" alt="Version v0.2.0-beta-rc1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-238636" alt="License GPL-3.0-only"></a>
   <img src="https://img.shields.io/badge/Linux-x86__64-30363d?logo=linux&amp;logoColor=white" alt="Linux x86-64">
   <img src="https://img.shields.io/badge/Python-3.14-3776ab?logo=python&amp;logoColor=white" alt="Python 3.14">
@@ -18,13 +18,13 @@
 DrakoWave brings playback, artwork and named playlists together in a PyQt6 interface powered by **libmpv**. Keep your files where they are, build different playlists from the same collection and switch between a full player and a compact bar. The interface is in **Italian**. This guide uses the labels you will see on screen.
 
 > [!IMPORTANT]
-> **The first public prerelease, v0.1.0-beta, is source only.** No precompiled executable is distributed. You can [run the source](#installation) directly or [build a Linux executable](#build-a-local-executable) for personal use. The archive instructions in INSTALL.md refer to an internal test package.
+> **Private RC1 candidate.** The AppImage is intended as the primary download after release review. [Launch and rollback guide](INSTALL.md) · [Changes since the first beta](RELEASE-v0.2.0-beta-rc1.md). The approved dragon artwork is pending. The screenshot and build still show the previous icon.
 
 [Features](#features) · [Screenshots](#screenshots) · [Requirements](#system-requirements) · [Installation](#installation) · [User guide](#user-guide) · [Privacy](#privacy-and-storage) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
 
 ## Local candidate v0.2.0-beta RC1
 
-Use **LISTA** (Ctrl+L) to switch between the compact player and the library. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/drakowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Press F for full screen and Esc to exit full screen.
+Use **LISTA** (Ctrl+L) to switch between the compact player and the library. **Home** opens in extended mode with playlist cards, tagged albums, video previews and library totals. Use the top navigation to open **Playlist**, **Musica** or **Video**. The catalogs scan independent folder lists from **Impostazioni → Libreria e copertine** and **Libreria video**. Choose **Aggiorna** to rescan. Removing a folder leaves files and existing playlists intact. Video previews and stream information are cached under `~/.cache/drakowave/catalog`. Clear that cache with the application closed if you want to discard previews. Unreadable files are omitted from catalogs. Playlist editing remains available separately. On narrow windows the playlist chooser replaces the second column. Video opens in a dedicated window sharing the same libmpv session. Double-click the image or press F for full screen and Esc to exit full screen.
 
 Open **ⓘ** or press **Ctrl+I** in the main window for live technical information. The reported audio rate is measured at mpv’s output. The renderer target describes the application output. Subsequent mixing and the actual display signal require external verification. Leave passthrough disabled unless the receiver and link support the selected formats. With passthrough the receiver may control volume. Gapless output depends on format changes and decoder handoff. No sample rate is forced. Native DSD, bit-perfect output and Dolby Vision output are unverified.
 
@@ -49,13 +49,16 @@ DrakoWave recognizes the following file extensions when adding media. Playback d
 | Media | Recognized extensions |
 | --- | --- |
 | Audio | `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.opus`, `.aac`, `.wma`, `.oga`, `.alac`, `.aif`, `.aiff`, `.aifc`, `.ape`, `.wv`, `.dsd`, `.dsf`, `.dff`, `.ac3`, `.eac3`, `.dts`, `.thd`, `.mka` |
-| Video | `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`, `.wmv`, `.flv`, `.mpeg`, `.mpg`, `.ts`, `.mts`, `.m2ts`, `.vob`, `.ogv` |
+| Video | `.mp4`, `.mkv`, `.avi`, `.webm`, `.mov`, `.m4v`, `.wmv`, `.flv`, `.mpeg`, `.mpg`, `.ts`, `.mts`, `.m2ts`, `.vob`, `.3gp`, `.ogv` |
 
 ## Screenshots
 
-Desktop captures are pending for this prerelease.
+![Home during playback of a synthetic video](docs/home.png)
+![Internal video playback after seeking in the red and blue test clip](docs/video.png)
 
 ## System requirements
+
+The table covers source builds. For AppImage requirements see [INSTALL.md](INSTALL.md).
 
 | Component | Reference environment and requirements |
 | --- | --- |
@@ -67,6 +70,8 @@ Desktop captures are pending for this prerelease.
 | Python libraries | [requirements.txt](requirements.txt) pins PyQt6, python-mpv 1.0.8, Mutagen 1.48.1 and Pillow 13.0.0. |
 
 ## Installation
+
+Start with the [AppImage guide](INSTALL.md). The following instructions cover building from source once the RC1 tag is published.
 
 Use a terminal on an up-to-date CachyOS or Arch Linux desktop. Run commands as your normal user. Only system package installation needs `sudo`. The examples use Bash and `~` means your home directory.
 
@@ -82,7 +87,7 @@ Choose **one** method. Both should leave your terminal in the folder containing 
 
 **Download a ZIP from GitHub**
 
-1. Open [DrakoWave releases](https://github.com/itsryu10/DrakoWave/releases) and select **v0.1.0-beta**.
+1. Open [DrakoWave releases](https://github.com/itsryu10/DrakoWave/releases) and select **v0.2.0-beta-rc1**.
 2. Under **Assets**, download **Source code (zip)**.
 3. Extract the archive using your file manager. Open the extracted folder containing `player.py`, right-click an empty area and choose **Open in Terminal**.
 
@@ -93,7 +98,7 @@ sudo pacman -S --needed git
 cd "$HOME"
 git clone https://github.com/itsryu10/DrakoWave.git
 cd DrakoWave
-git switch --detach v0.1.0-beta
+git switch --detach v0.2.0-beta-rc1
 ```
 
 Git’s detached HEAD message is expected when selecting a release tag.
@@ -122,8 +127,8 @@ This step is optional. Close the player and run these commands from the source f
 ```bash
 sudo pacman -S --needed binutils
 .venv/bin/python -m pip install PyInstaller==6.22.3
-.venv/bin/python -m PyInstaller --distpath dist/v0.1.0-beta --workpath build/v0.1.0-beta/final drakowave.spec
-./dist/v0.1.0-beta/drakowave
+.venv/bin/python -m PyInstaller --distpath dist/v0.2.0-beta-rc1 --workpath build/v0.2.0-beta-rc1/final drakowave.spec
+./dist/v0.2.0-beta-rc1/drakowave
 ```
 
 ### Add DrakoWave to the applications menu
@@ -131,14 +136,14 @@ sudo pacman -S --needed binutils
 Close the test build. The scripts expect the executable, icon and desktop entry in their own directory. Prepare a separate copy for this version and install it for your account.
 
 ```bash
-mkdir -p dist/menu-v0.1.0-beta
-cp dist/v0.1.0-beta/drakowave icon.png drakowave.desktop install.sh uninstall.sh dist/menu-v0.1.0-beta/
-sh dist/menu-v0.1.0-beta/install.sh
+mkdir -p dist/menu-v0.2.0-beta-rc1
+cp dist/v0.2.0-beta-rc1/drakowave icon.png drakowave.desktop install.sh uninstall.sh dist/menu-v0.2.0-beta-rc1/
+sh dist/menu-v0.2.0-beta-rc1/install.sh
 ```
 
 The installer puts the executable in `~/.local/bin/drakowave` and the launcher and icon under `$XDG_DATA_HOME` (default `~/.local/share`). It refuses to overwrite existing files. Search for **DrakoWave** in your applications menu. Sign out and back in if the menu has not refreshed.
 
-**Keep the entire `dist/menu-v0.1.0-beta` folder unchanged.** The uninstaller compares these copies with the installed files before removing anything.
+**Keep the entire `dist/menu-v0.2.0-beta-rc1` folder unchanged.** The uninstaller compares these copies with the installed files before removing anything.
 
 ### Back up your playlists
 
@@ -169,7 +174,7 @@ For recovery, place a copy of the SQLite backup named `library-v2.sqlite3` in a 
 If you installed the menu entry, close DrakoWave and run this from the original source folder under the same account and XDG settings.
 
 ```bash
-sh dist/menu-v0.1.0-beta/uninstall.sh
+sh dist/menu-v0.2.0-beta-rc1/uninstall.sh
 ```
 
 The script removes only matching installed files. If a comparison fails, check that you have the original installation folder for that version. Your playlists, settings, cover cache and media remain in place.
@@ -179,7 +184,7 @@ If you only ran from source, skip the script. Once any menu installation has bee
 ### Update to a later release
 
 1. Close the player, [back up your playlists](#back-up-your-playlists) and read the new release notes for migration instructions.
-2. If you installed the menu entry, uninstall it with the **old** version’s folder before replacing any build files.
+2. Keep the existing installation until you have tested the new build and verified recovery.
 3. For ZIP downloads, extract the new release into a fresh folder. For Git, run the commands below in your clone and enter the exact tag shown on GitHub.
 
    ```bash
@@ -282,7 +287,7 @@ sudo pacman -S --needed ffmpeg
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -v
 ```
 
-The [beta release notes](RELEASE-v0.1.0-beta.md) document 21 automated tests and nine manual checks on CachyOS.
+Run the live video check from the checkout with `PYTHONPATH=. QT_QPA_PLATFORM=wayland .venv/bin/python packaging/check_video.py`. Repeat with `xcb` under XWayland. This opens a test window and generates temporary media using FFmpeg.
 
 ## Roadmap
 
