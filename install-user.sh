@@ -17,12 +17,14 @@ for file in "$entry" "$icon" "$bin"; do
 done
 mkdir -p "$base" "$(dirname "$bin")" "$(dirname "$entry")"
 version=$(mktemp -d "$base/source.XXXXXXXX")
-for file in *.py; do
-    case "$file" in test_*) continue;; esac
+for file in branding.py collections_store.py covers.py dashboard.py devices.py diagnostics.py draco.py engine.py library_store.py media_kind.py media_library.py mpris.py output_policy.py playback_queue.py player.py playlist_models.py playlist_panel.py playlists.py preferences.py settings.py themes.py tray.py updates.py video.py; do
     install -m644 "$file" "$version/"
 done
 cp -R icons icon.png LICENSE THIRD_PARTY.md "$version/"
-ln -s "$PWD/.venv" "$version/venv"
+# Snapshot the runtime so a checkout update cannot break rollback.
+mkdir "$version/venv"
+cp -R .venv/bin .venv/lib .venv/pyvenv.cfg "$version/venv/"
+"$version/venv/bin/python" -E -s -c 'import PyQt6.QtWidgets, mpv, PIL, mutagen'
 if [ -L "$base/current" ]; then
     ln -sfnT "$(readlink "$base/current")" "$base/previous"
 fi
@@ -32,7 +34,7 @@ cat > "$version/launcher" <<'SH'
 #!/bin/sh
 set -eu
 cd "${XDG_DATA_HOME:-$HOME/.local/share}/drakowave/current"
-exec ./venv/bin/python player.py "$@"
+exec ./venv/bin/python -E -s player.py "$@"
 SH
 install -m755 "$version/launcher" "$bin"
 install -Dm644 icon.png "$icon"

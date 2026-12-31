@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QDialog, QLabel, QPushButton, QProgressBar, QTextBro
 VERSION = "v0.2.0-beta-rc1"
 REPO = "itsryu10/DrakoWave"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
-ROOT = Path.home() / ".local/share/drakowave"
+ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "drakowave"
 HERE = Path(__file__).resolve().parent
 LIMIT = 16 * 1024 * 1024
 
