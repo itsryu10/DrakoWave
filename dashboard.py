@@ -1,4 +1,5 @@
 """Extended player landing page. Catalogs remain the owners of scan results."""
+from branding import logo as full_logo
 from PyQt6.QtCore import Qt, QSize, QTimer, QPropertyAnimation
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QListWidget, QListWidgetItem, QGraphicsOpacityEffect, QMessageBox)
@@ -13,7 +14,7 @@ class Dashboard(QWidget):
         layout.setSpacing(14)
         hero = QWidget(objectName="hero")
         banner = QHBoxLayout(hero)
-        logo = QPushButton(icon=nav.win.windowIcon(), toolTip="Informazioni")
+        logo = QPushButton(icon=full_logo(), toolTip="Informazioni")
         logo.setIconSize(QSize(84, 84))
         logo.clicked.connect(self.about)
         banner.addWidget(logo)
@@ -50,7 +51,11 @@ class Dashboard(QWidget):
         effect.setOpacity(1.)
 
     def about(self):
-        QMessageBox.about(self, "Informazioni", f"DrakoWave {VERSION}\nGPL-3.0-only\nitsryu10 · OpenAI ChatGPT · Codex")
+        box = QMessageBox(self)
+        box.setWindowTitle("Informazioni")
+        box.setIconPixmap(full_logo().pixmap(128, 128))
+        box.setText(f"DrakoWave {VERSION}\nGPL-3.0-only\nitsryu10 · OpenAI ChatGPT · Codex")
+        box.exec()
 
     def visit(self, item):
         page, value = item.data(Qt.ItemDataRole.UserRole)

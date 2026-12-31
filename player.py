@@ -1,3 +1,4 @@
+from branding import application_icon
 from draco import Navigation, surface
 from engine import PlaybackMixin
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
@@ -241,7 +242,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self._active_entry_id = None
         self._loading = False
         super().__init__()
-        self.setWindowTitle("DrakoWave"); self.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); self.resize(460, 620); self.setMinimumSize(400, 560)
+        self.setWindowTitle("DrakoWave"); self.setWindowIcon(application_icon()); self.resize(460, 620); self.setMinimumSize(400, 560)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
         self._drag = None; self._seek = False; self.library = SQLiteLibrary(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
@@ -903,4 +904,4 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.p.terminate(); super().closeEvent(e)
 if __name__ == "__main__":
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
-    app = QApplication(sys.argv); app.setDesktopFileName("drakowave"); app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "icon.png"))); w = MediaPlayer(); w.show(); sys.exit(app.exec())
+    app = QApplication(sys.argv); app.setDesktopFileName("drakowave"); app.setWindowIcon(application_icon()); w = MediaPlayer(); w.show(); sys.exit(app.exec())

@@ -161,6 +161,16 @@ class RenderingTests(unittest.TestCase):
         self.assertTrue(nav.rail.isHidden())
         self.assertEqual(p.width(), 300)
 
+    def test_dragon_icons(self):
+        from branding import application_icon
+        icon = application_icon()
+        sizes = {16, 24, 32, 48, 64, 128, 256, 512}
+        self.assertEqual({s.width() for s in icon.availableSizes()}, sizes)
+        for size in sizes:
+            pix = icon.pixmap(size, size)
+            self.assertEqual(pix.width(), pix.height())
+            self.assertFalse(pix.isNull())
+
     def test_home_cards(self):
         w = self.win
         if not w.expanded:
