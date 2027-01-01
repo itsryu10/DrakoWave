@@ -21,3 +21,8 @@ codecs, Qt plugins or shared libraries are copied into the package.
 Check the installed package metadata and distribution license files for the
 exact builds, including optional USB and desktop tools. Bundling third-party
 binaries requires a separate review of notices, source and relinking rights.
+
+The source installer uses the same application license. It installs Python
+dependencies as wheels in a private environment. Their license notices are
+available in the installed distribution metadata. System libraries and
+codecs come from the user's Linux distribution.

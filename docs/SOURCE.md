@@ -87,7 +87,7 @@ offers versioned Python and FFmpeg packages. Use the same interpreter for
 installation and removal. Some codecs may be unavailable in the default build.
 
 ```bash
-sudo zypper install python313 python313-pip ffmpeg-8 libmpv2 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0 libxkbcommon-x11-0
+sudo zypper install python313 python313-pip python313-pip-wheel ffmpeg-8 libmpv2 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-render-util0 libxkbcommon-x11-0
 python3.13 packaging/source.py install
 ```
 
