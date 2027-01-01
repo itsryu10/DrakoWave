@@ -1,12 +1,12 @@
 # Run packaging/build-arch.sh from the source root to prepare the archive.
 pkgname=drakowave
-pkgver=0.2.3beta.rc1
+pkgver=0.2.3rc2
 pkgrel=1
 pkgdesc='A modern and customizable audio and video player for Linux'
 arch=(any)
 url=https://github.com/itsryu10/DrakoWave
 license=('GPL-3.0-only')
-depends=(bash ffmpeg python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base openssl)
+depends=(bash ffmpeg python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base qt6-translations openssl)
 optdepends=('usbmuxd: iOS USB' 'libimobiledevice: iOS pairing' 'ifuse: iOS mounts'
             'mtpfs: Android mounts' 'gvfs-mtp: desktop Android access'
             'libpulse: PulseAudio diagnostics' 'pipewire: PipeWire diagnostics'

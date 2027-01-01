@@ -15,7 +15,7 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PyQt6.QtWidgets import QDialog, QLabel, QPushButton, QProgressBar, QTextBrowser, QMessageBox, QVBoxLayout
 
-VERSION = "v0.2.3-beta-rc1"
+VERSION = "v0.2.3-rc2"
 REPO = "itsryu10/DrakoWave"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "drakowave"
@@ -24,11 +24,11 @@ LIMIT = 16 * 1024 * 1024
 
 
 def version(tag):
-    match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(?:-beta(?:[.-]?(?:rc)?(\d+))?)?", tag)
+    match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(?:-beta(?:[.-]?(?:rc)?(\d+))?|-rc(\d+))?", tag)
     if not match:
         return ()
-    a, b, c, revision = match.groups()
-    return int(a), int(b), int(c), "-" not in tag, int(revision or 0)
+    a, b, c, revision, rc = match.groups()
+    return int(a), int(b), int(c), 2 if "-" not in tag else int(rc is not None), int(rc or revision or 0)
 
 
 def latest(releases, beta):

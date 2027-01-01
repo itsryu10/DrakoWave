@@ -10,6 +10,13 @@ import updates
 
 
 class UpdateTests(unittest.TestCase):
+    def test_normal_release_candidate(self):
+        rc = dict(tag_name="v0.2.3-rc2", draft=False, prerelease=False)
+        self.assertIsNone(updates.latest([rc], False))
+        self.assertEqual(updates.latest([rc], True), rc)
+        self.assertLess(updates.version("v0.2.3-beta-rc1"), updates.version(rc["tag_name"]))
+        self.assertLess(updates.version(rc["tag_name"]), updates.version("v0.2.3"))
+
     def test_channels(self):
         stable = dict(tag_name="v0.2.0", draft=False, prerelease=False)
         beta = dict(tag_name="v0.3.0-beta", draft=False, prerelease=True)

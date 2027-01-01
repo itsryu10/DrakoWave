@@ -1,4 +1,5 @@
 """Artwork lookup. Only the GUI thread owns the cache and scheduling queues."""
+from language import tr
 import base64
 import hashlib
 import json
@@ -37,7 +38,7 @@ def _diagnose(stage, error):
         if key in _reported:
             return
         _reported.add(key)
-    logging.getLogger(__name__).warning("Copertine: %s (%s)", *key)
+    logging.getLogger(__name__).warning(tr("Copertine: %s (%s)"), *key)
 
 
 @dataclass
@@ -62,7 +63,7 @@ def decode(source):
     except FileNotFoundError:
         return None
     except Exception as error:
-        _diagnose("decodifica", error)
+        _diagnose(tr("decodifica"), error)
         return None
 
 
@@ -142,7 +143,7 @@ def read_track(filename, extensions, *, metadata_only=False):
         if all(s and len(s) <= 160 and s.isprintable() and not re.search(r"[/\\:]", s) for s in query):
             track.query = tuple(s.casefold() for s in query)
     except Exception as error:
-        _diagnose("metadati", error)
+        _diagnose(tr("metadati"), error)
     if metadata_only:
         return track
     try:
@@ -151,19 +152,19 @@ def read_track(filename, extensions, *, metadata_only=False):
             if track.image is not None:
                 break
     except Exception as error:
-        _diagnose("immagini incorporate", error)
+        _diagnose(tr("immagini incorporate"), error)
     try:
         if track.image is None:
             track.image = local_cover(path, track.album, extensions)
         if track.image is None and track.query:
             track.image = decode(cache_file(track.query))
     except OSError as error:
-        _diagnose("lettura locale", error)
+        _diagnose(tr("lettura locale"), error)
     return track
 
 
 def fetch(url):
-    request = Request(url, headers={"User-Agent": "DrakoWave/0.2.3-beta-rc1 (desktop media player)"})
+    request = Request(url, headers={"User-Agent": "DrakoWave/0.2.3-rc2 (desktop media player)"})
     with urlopen(request, timeout=5) as response:
         data = response.read(LIMIT + 1)
         if len(data) > LIMIT:
