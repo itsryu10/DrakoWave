@@ -31,3 +31,12 @@ The RC1 checker predates this tag format. Upgrade RC1 with Pacman.
 Publish only the native package alongside GitHub's two generated source
 archives. Keep checksums in release notes. Do not upload build directories
 or private test reports.
+
+## Source installer checks
+
+Use `bash packaging/test-source.sh` with desktop-file-utils and the
+[distribution prerequisites](../docs/SOURCE.md). Set `PYTHON` to select
+the interpreter. The test uses a temporary profile, simulates a failed
+update and runs the unit suite against the installed copy. Set
+`PIP_NO_INDEX=1` and `PIP_FIND_LINKS` to a local wheel directory for
+offline runs.

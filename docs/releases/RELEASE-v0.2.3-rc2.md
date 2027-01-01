@@ -11,7 +11,7 @@ with the active backend and inspect the OpenGL renderer.
 
 ## Installation and updates
 
-Follow the [Arch Linux installation guide](../INSTALL.md). Close DrakoWave
+Follow the [Arch Linux installation guide](../INSTALL.md) or the [source installation guide](../SOURCE.md). Close DrakoWave
 before updating from RC1. The native package keeps the existing profile in
 `~/.config/beatframe`. Back up this directory before upgrading.
 

@@ -30,25 +30,29 @@ Choose a layout under **Appearance**, adjust its colors and transparency, and sa
 
 ## Requirements
 
-A current Arch Linux or CachyOS desktop with OpenGL and audio output. Pacman installs the required libraries. Phone support may require additional USB tools.
+A Linux desktop with OpenGL, audio output, FFmpeg and libmpv. Phone support may require extra USB tools.
 
-## Installation
+## Installation and removal
 
-For the native **Arch Linux and CachyOS** package, open a terminal in the folder containing `DrakoWave.pkg.tar.zst` and run
+### Arch Linux, CachyOS and compatible derivatives
+
+Install or update from the folder containing the native package.
 
 ```bash
 sudo pacman -U DrakoWave.pkg.tar.zst
 ```
 
-Open DrakoWave from the applications menu or run `drakowave`.
+Remove with `sudo pacman -R drakowave`. See the [Pacman guide](docs/INSTALL.md) for profile migration and package checks.
 
-## Uninstallation
+### Other Linux desktops
 
-```bash
-sudo pacman -R drakowave
-```
+Choose your distribution for dependency commands and removal instructions.
 
-Your playlists, settings and media files stay in place.
+[Ubuntu](docs/SOURCE.md#ubuntu-2404-lts) · [Debian](docs/SOURCE.md#debian-13-trixie) · [Linux Mint](docs/SOURCE.md#linux-mint-22x) · [Pop!_OS](docs/SOURCE.md#pop_os-2404-lts) · [Fedora](docs/SOURCE.md#fedora-workstation) · [openSUSE](docs/SOURCE.md#opensuse-tumbleweed) · [Other distributions](docs/SOURCE.md#other-distributions)
+
+After installing the dependencies, run `python3 packaging/source.py install` from the extracted source directory. Use `python3 packaging/source.py uninstall` to remove it. On openSUSE use `python3.13` for both commands.
+
+The source installer creates a private Python environment and adds DrakoWave to the applications menu. Both installation methods preserve playlists, settings and media on removal.
 
 ## License and credits
 

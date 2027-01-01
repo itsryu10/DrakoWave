@@ -2,6 +2,8 @@
 
 ## DrakoWave v0.2.3 RC2 (unreleased)
 
+- Install from source in an isolated Python environment with a per-user launcher and menu icon. See the [distribution guide](docs/SOURCE.md).
+- Handle the loadfile argument layouts used by mpv 0.37 and newer releases.
 - Switch between English and Italian during playback. Browse settings by category and hover over controls for help.
 - Customize skin colors independently, share presets as JSON and scroll long titles.
 - Inspect the active renderer, decoder and dropped frames in Diagnostics.
