@@ -1,4 +1,5 @@
 """Playlist sidebar and commands shared by the four collection views."""
+from language import tr
 from dataclasses import replace
 from datetime import datetime
 import os
@@ -38,7 +39,7 @@ class PlaylistPanel(QWidget):
         self.icon.setFixedSize(38, 38)
         self.icon.hide()
         head.insertWidget(0, self.icon)
-        x = QPushButton("\u2715"); x.setFixedSize(26, 26); x.setToolTip("Chiudi la playlist (Esc)")
+        x = QPushButton("\u2715"); x.setFixedSize(26, 26); x.setToolTip(tr("Chiudi la playlist (Esc)"))
         x.setStyleSheet("QPushButton{background:rgba(255,255,255,28);color:rgba(255,255,255,210);border:none;border-radius:13px;}QPushButton:hover{background:rgba(255,255,255,55);}")
         x.clicked.connect(win.toggle_playlist); head.addWidget(x, alignment=Qt.AlignmentFlag.AlignTop); lay.addLayout(head)
         controls = QHBoxLayout()
@@ -51,7 +52,7 @@ class PlaylistPanel(QWidget):
         tabs = QHBoxLayout()
         tabs.setSpacing(3)
         self.tabs = {}
-        for key, label in (("playlist", "Liste"), ("queue", "Coda"), ("favorites", "Preferiti"), ("history", "Cronologia")):
+        for key, label in (("playlist", tr("Liste")), ("queue", tr("Coda")), ("favorites", tr("Preferiti")), ("history", tr("Cronologia"))):
             button = QPushButton(label)
             button.setCheckable(True)
             button.setMinimumWidth(0)
@@ -61,7 +62,7 @@ class PlaylistPanel(QWidget):
             tabs.addWidget(button)
         lay.addLayout(tabs)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Cerca titolo, artista, album o file")
+        self.search.setPlaceholderText(tr("Cerca titolo, artista, album o file"))
         self.search.setClearButtonEnabled(True)
         self.search.setFixedHeight(30)
         lay.addWidget(self.search)
@@ -87,13 +88,13 @@ class PlaylistPanel(QWidget):
         self.list.setStyleSheet("QListView{background:transparent;border:none;outline:none;}QScrollBar:vertical{background:transparent;width:6px;margin:0;}QScrollBar::handle:vertical{background:rgba(255,255,255,70);border-radius:3px;min-height:30px;}QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}")
         self.list.doubleClicked.connect(self.play_row)
         lay.addWidget(self.list, stretch=1)
-        self.empty = QLabel("La playlist \u00e8 vuota.\nTrascina qui audio o video."); self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty = QLabel(tr("La playlist \u00e8 vuota.\nTrascina qui audio o video.")); self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setParent(self.list.viewport()); self.empty.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.list.viewport().installEventFilter(self)
-        self.save = QPushButton("Salva playlist"); self.save.setFixedHeight(38)
+        self.save = QPushButton(tr("Salva playlist")); self.save.setFixedHeight(38)
         self.save.setStyleSheet("QPushButton{background:rgba(255,255,255,32);color:#fff;border:none;border-radius:19px;font-size:13px;font-weight:bold;}QPushButton:hover{background:rgba(255,255,255,58);}")
-        self.save.clicked.connect(self._save); self.remove = QPushButton("Rimuovi brano"); self.remove.setFixedHeight(38); self.remove.setStyleSheet(self.save.styleSheet())
-        self.remove.setToolTip("Toglie il brano selezionato dalla playlist (Canc). Il file resta sul disco.")
+        self.save.clicked.connect(self._save); self.remove = QPushButton(tr("Rimuovi brano")); self.remove.setFixedHeight(38); self.remove.setStyleSheet(self.save.styleSheet())
+        self.remove.setToolTip(tr("Toglie il brano selezionato dalla playlist (Canc). Il file resta sul disco."))
         self.remove.clicked.connect(self._remove)
         foot = QHBoxLayout(); foot.setSpacing(10); foot.addWidget(self.remove); foot.addWidget(self.save); lay.addLayout(foot)
         QShortcut(QKeySequence(Qt.Key.Key_Delete), self.list, context=Qt.ShortcutContext.WidgetShortcut).activated.connect(self._remove)
@@ -131,11 +132,11 @@ class PlaylistPanel(QWidget):
         library = self.win.library
         name = library.current["name"]
         if action == "Duplica":
-            name = library.suggest(name + " - copia")
+            name = library.suggest(name + tr(" - copia"))
         elif action != "Rinomina":
             name = library.suggest()
         while True:
-            name, ok = QInputDialog.getText(self, action, "Nome della playlist", text=name)
+            name, ok = QInputDialog.getText(self, tr(action), tr("Nome della playlist"), text=name)
             if not ok:
                 return
             try:
@@ -144,7 +145,7 @@ class PlaylistPanel(QWidget):
                 else:
                     library.create(name, duplicate=action == "Duplica")
             except ValueError as exc:
-                QMessageBox.warning(self, action, str(exc))
+                QMessageBox.warning(self, tr(action), str(exc))
                 continue
             self.switch("playlist")
             self.win.playlist_changed()
@@ -153,20 +154,20 @@ class PlaylistPanel(QWidget):
     def _delete(self):
         library = self.win.library
         buttons = QMessageBox.StandardButton
-        answer = QMessageBox.question(self, "Elimina playlist",
-            f'Eliminare «{library.current["name"]}»? I file resteranno sul disco.',
+        answer = QMessageBox.question(self, tr("Elimina playlist"),
+            f'{tr('Eliminare «')}{library.current["name"]}{tr('»? I file resteranno sul disco.')}',
             buttons.Yes | buttons.No, buttons.No)
         if answer == buttons.Yes:
             library.delete()
             self.win.playlist_changed()
 
     def _export(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Esporta playlist", "DrakoWave.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Esporta playlist"), "DrakoWave.json", "JSON (*.json)")
         if path:
             try:
                 self.win.library.export(Path(path))
             except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, "Esportazione non riuscita", str(exc))
+                QMessageBox.warning(self, tr("Esportazione non riuscita"), str(exc))
 
     def refresh_selector(self):
         library = self.win.library
@@ -184,7 +185,7 @@ class PlaylistPanel(QWidget):
 
     def _save(self):
         if not self.win.save_playlist(): return
-        self.save.setText("Salvata \u2713")
+        self.save.setText(tr("Salvata \u2713"))
     def paintEvent(self, e):
         p = QPainter(self); p.fillRect(self.width() - 1, 16, 1, self.height() - 32, QColor(*self.win.th[3], 40)); p.end()
 
@@ -244,16 +245,16 @@ class PlaylistPanel(QWidget):
     def update_count(self, *_):
         count = self.proxy.rowCount()
         selected = len(self.list.selectionModel().selectedRows())
-        text = f"{count} di {len(self.tracks.rows)}" if self.proxy.words or self.proxy.extensions else str(count)
+        text = f"{count}{tr(' di ')}{len(self.tracks.rows)}" if self.proxy.words or self.proxy.extensions else str(count)
         if selected:
-            text += f" · {selected} selez."
-        self.count.setText("Importazione… Esc" if self.scan else text + (" brani" if not selected else ""))
+            text += f" · {selected}{tr(' selez.')}"
+        self.count.setText(tr("Importazione… Esc") if self.scan else text + (tr(" brani") if not selected else ""))
         self.remove.setEnabled(bool(selected))
-        self.remove.setText("Rimuovi" + (f" ({selected})" if selected > 1 else ""))
-        empty = {"playlist": "Trascina qui audio o video", "queue": "La coda è vuota",
-                 "favorites": "Nessun preferito", "history": "Nessun ascolto" if self.lib.collections.enabled
-                 else "Cronologia disattivata\nAttivala dal menu contestuale"}
-        self.empty.setText("Nessun risultato" if self.proxy.words or self.proxy.extensions else empty[self.view])
+        self.remove.setText(tr("Rimuovi") + (f" ({selected})" if selected > 1 else ""))
+        empty = {"playlist": tr("Trascina qui audio o video"), "queue": tr("La coda è vuota"),
+                 "favorites": tr("Nessun preferito"), "history": tr("Nessun ascolto") if self.lib.collections.enabled
+                 else tr("Cronologia disattivata\nAttivala dal menu contestuale")}
+        self.empty.setText(tr("Nessun risultato") if self.proxy.words or self.proxy.extensions else empty[self.view])
         self.empty.setVisible(not count)
 
     def current(self, index):
@@ -324,45 +325,45 @@ class PlaylistPanel(QWidget):
         menu.clear()
         pairs = self.selected()
         if pairs:
-            menu.addAction(f"Riproduci ({len(pairs)})", self.play_selected)
-            move = menu.addMenu("Sposta in playlist") if self.view == "playlist" else None
-            copy = menu.addMenu("Copia in playlist")
+            menu.addAction(f"{tr('Riproduci (')}{len(pairs)})", self.play_selected)
+            move = menu.addMenu(tr("Sposta in playlist")) if self.view == "playlist" else None
+            copy = menu.addMenu(tr("Copia in playlist"))
             for key, entry in self.lib.entries.items():
                 if move and key != self.lib.active:
                     move.addAction(entry["name"], lambda checked=False, k=key: self.move_to(k, pairs))
                 copy.addAction(entry["name"], lambda checked=False, k=key: self.copy_to(("playlist", k), pairs))
             paths = [path for _, path in pairs]
-            menu.addAction("Informazioni sul brano", lambda: self.track_info(paths[0]))
-            menu.addAction("Modifica copertina…", lambda: self.choose_art("track", paths))
-            menu.addAction("Ripristina copertina brani", lambda: self.set_art("track", paths, None))
+            menu.addAction(tr("Informazioni sul brano"), lambda: self.track_info(paths[0]))
+            menu.addAction(tr("Modifica copertina…"), lambda: self.choose_art("track", paths))
+            menu.addAction(tr("Ripristina copertina brani"), lambda: self.set_art("track", paths, None))
             if self.view in ("playlist", "queue") and not self.search.text():
-                menu.addAction("Sposta su", lambda: self.nudge(-1))
-                menu.addAction("Sposta giù", lambda: self.nudge(1))
-            menu.addAction("Rimuovi dalla playlist" if self.view == "playlist" else "Rimuovi selezione", self._remove)
+                menu.addAction(tr("Sposta su"), lambda: self.nudge(-1))
+                menu.addAction(tr("Sposta giù"), lambda: self.nudge(1))
+            menu.addAction(tr("Rimuovi dalla playlist") if self.view == "playlist" else tr("Rimuovi selezione"), self._remove)
             menu.addSeparator()
         if self.undo and self.undo[:2] == (self.destination(), self.tracks.rows):
-            menu.addAction("Annulla rimozione", self.undo_remove)
+            menu.addAction(tr("Annulla rimozione"), self.undo_remove)
         if self.proxy.words and self.proxy.rowCount():
-            menu.addAction("Riproduci risultati", self.play_results)
+            menu.addAction(tr("Riproduci risultati"), self.play_results)
         if self.view == "queue" and self.win.has_session:
-            menu.addAction("Ferma riproduzione", self.win.stop_playback)
+            menu.addAction(tr("Ferma riproduzione"), self.win.stop_playback)
         if self.view == "queue" and self.tracks.rows:
-            menu.addAction("Svuota coda", self.clear_view)
+            menu.addAction(tr("Svuota coda"), self.clear_view)
         if self.view == "history":
-            menu.addAction("Disattiva cronologia" if self.lib.collections.enabled
-                           else "Attiva cronologia", self.toggle_history)
+            menu.addAction(tr("Disattiva cronologia") if self.lib.collections.enabled
+                           else tr("Attiva cronologia"), self.toggle_history)
             if self.tracks.rows:
-                menu.addAction("Cancella cronologia", self.clear_view)
+                menu.addAction(tr("Cancella cronologia"), self.clear_view)
         menu.addSeparator()
-        menu.addAction("Nuova playlist…", lambda: self._name("Nuova playlist"))
+        menu.addAction(tr("Nuova playlist…"), lambda: self._name("Nuova playlist"))
         if self.view == "playlist":
-            menu.addAction("Aggiungi brani…", self.win.add_tracks)
-            menu.addAction("Rinomina…", lambda: self._name("Rinomina"))
-            menu.addAction("Duplica…", lambda: self._name("Duplica"))
-            menu.addAction("Copertina playlist…", lambda: self.choose_art("playlist", [self.lib.active]))
-            menu.addAction("Rimuovi copertina playlist", lambda: self.set_art("playlist", [self.lib.active], None))
-            menu.addAction("Esporta JSON…", self._export)
-            menu.addAction("Elimina playlist…", self._delete)
+            menu.addAction(tr("Aggiungi brani…"), self.win.add_tracks)
+            menu.addAction(tr("Rinomina…"), lambda: self._name("Rinomina"))
+            menu.addAction(tr("Duplica…"), lambda: self._name("Duplica"))
+            menu.addAction(tr("Copertina playlist…"), lambda: self.choose_art("playlist", [self.lib.active]))
+            menu.addAction(tr("Rimuovi copertina playlist"), lambda: self.set_art("playlist", [self.lib.active], None))
+            menu.addAction(tr("Esporta JSON…"), self._export)
+            menu.addAction(tr("Elimina playlist…"), self._delete)
 
     def context_menu(self, pos):
         menu = QMenu(self.list)
@@ -429,14 +430,14 @@ class PlaylistPanel(QWidget):
         self.save_changes()
 
     def choose_art(self, scope, keys):
-        path, _ = QFileDialog.getOpenFileName(self, "Scegli copertina", "", "Immagini (*.jpg *.jpeg *.png *.webp)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Scegli copertina"), "", tr("Immagini (*.jpg *.jpeg *.png *.webp)"))
         if not path:
             return
         image = decode(path)
         buffer = QBuffer()
         buffer.open(QIODevice.OpenModeFlag.WriteOnly)
         if image is None or not image.save(buffer, "JPEG", 92):
-            QMessageBox.warning(self, "Copertina", "Immagine non valida o troppo grande.")
+            QMessageBox.warning(self, tr("Copertina"), tr("Immagine non valida o troppo grande."))
             return
         self.set_art(scope, keys, bytes(buffer.data()))
 
@@ -447,7 +448,7 @@ class PlaylistPanel(QWidget):
             self.win._cover_changed(self.win.covers.current)
 
     def clear_view(self):
-        if QMessageBox.question(self, self.title.text(), "Rimuovere tutte le voci, anche quelle nascoste dal filtro?",
+        if QMessageBox.question(self, self.title.text(), tr("Rimuovere tutte le voci, anche quelle nascoste dal filtro?"),
                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
             self._remove(all_rows=True)
@@ -532,7 +533,7 @@ class PlaylistPanel(QWidget):
         track = self.win.covers.get(path)
         fields = [track.title, track.artist, track.album] if track else []
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Informazioni sul brano")
+        dialog.setWindowTitle(tr("Informazioni sul brano"))
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setText("\n".join(filter(None, [*fields, path])))
         dialog.exec()
@@ -673,4 +674,4 @@ class PlaylistPanel(QWidget):
             self.copy_to(target[0], pairs, target[1])
         self.update_count()
         if skipped:
-            self.count.setText(f"{len(pairs)} aggiunti · {skipped} ignorati")
+            self.count.setText(f"{len(pairs)}{tr(' aggiunti · ')}{skipped}{tr(' ignorati')}")

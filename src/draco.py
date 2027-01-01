@@ -1,3 +1,4 @@
+from language import tr
 from devices import Devices, symbol
 """Navigation for the extended layouts. The existing playlist panel owns edits."""
 from dashboard import Dashboard
@@ -14,8 +15,8 @@ class Columns(QLabel):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setPen(self.palette().windowText().color())
-        for x, label in ((12, "#"), (80, "Titolo"), (80 + int((self.width()-175)*.54), "Artista"),
-                         (self.width()-59, "Durata")):
+        for x, label in ((12, "#"), (80, tr("Titolo")), (80 + int((self.width()-175)*.54), tr("Artista")),
+                         (self.width()-59, tr("Durata"))):
             painter.drawText(x, 14, label)
         painter.end()
 
@@ -40,13 +41,13 @@ class Navigation:
         for icon, label in (("⌂", "Home"), ("♫", "Playlist"), ("♪", "Musica"), ("▷", "Video"), ("▯", "Dispositivi")):
             b = QPushButton()
             b.setCheckable(True)
-            b.setToolTip(label)
+            b.setToolTip(tr(label))
             b.clicked.connect(lambda _, name=label: self.open(name))
             self.links[label] = (b, icon)
             nav.addWidget(b)
         nav.addStretch()
-        nav.addWidget(win._button("ⓘ", "Diagnostica (Ctrl+I)", win.diagnostics.show))
-        settings = win._button("", "Impostazioni", win._theme_menu)
+        nav.addWidget(win._button("ⓘ", tr("Diagnostica (Ctrl+I)"), win.diagnostics.show))
+        settings = win._button("", tr("Impostazioni"), win._theme_menu)
         self.links["Impostazioni"] = (settings, "⚙")
         nav.addWidget(settings)
         col = QVBoxLayout(self.shelf)
@@ -56,12 +57,12 @@ class Navigation:
         heading = QLabel("♫  Playlist")
         heading.setStyleSheet("font-size:19px;font-weight:bold")
         top.addWidget(heading, 1)
-        add = win._button("+ Nuova", "Crea playlist", lambda: p._name("Nuova"))
+        add = win._button(tr("+ Nuova"), tr("Crea playlist"), lambda: p._name("Nuova"))
         add.setObjectName("add")
         top.addWidget(add)
         col.addLayout(top)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Cerca playlist…")
+        self.search.setPlaceholderText(tr("Cerca playlist…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.filter)
         col.addWidget(self.search)
@@ -71,7 +72,7 @@ class Navigation:
         self.lists.itemClicked.connect(self.choose)
         self.lists.itemActivated.connect(self.choose)
         col.addWidget(self.lists)
-        self.play = win._button("▶", "Riproduci risultati", self.play_visible)
+        self.play = win._button("▶", tr("Riproduci risultati"), self.play_visible)
         self.play.setFixedSize(36, 36)
         p.head.insertWidget(3, self.play)
         self.columns = Columns()
@@ -149,7 +150,7 @@ class Navigation:
                 icon = QIcon(pix)
             name = entry["name"]
             title = self.lists.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, 142)
-            item = QListWidgetItem(icon, f"{title}\n{len(entry['items'])} brani")
+            item = QListWidgetItem(icon, f"{title}\n{len(entry['items'])}{tr(' brani')}")
             item.setToolTip(name)
             item.setData(Qt.ItemDataRole.UserRole, key)
             self.lists.addItem(item)
@@ -167,7 +168,7 @@ class Navigation:
         if not self.enabled:
             return
         for label, (button, icon) in self.links.items():
-            button.setText(label if label == "Dispositivi" else f"{icon}   {label}")
+            button.setText(tr(label) if label == "Dispositivi" else f"{icon}   {tr(label)}")
             button.setChecked(label == self.active)
         browsing = self.active != "Playlist"
         self.home.setVisible(self.active == "Home")

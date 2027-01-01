@@ -1,4 +1,5 @@
 """Per-file output choices for the SDR OpenGL surface and live audio telemetry."""
+from language import tr
 import json
 import os
 import subprocess
@@ -45,7 +46,7 @@ def sink_details():
             return endpoint
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
         pass
-    return "Percorso fisico non verificato"
+    return tr("Percorso fisico non verificato")
 
 
 def pipewire_sink(objects):

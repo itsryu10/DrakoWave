@@ -54,6 +54,11 @@ if not w.playlist: w._append_tracks([str(Path.home()/name) for name in ('test.wa
 w.play_i(0)
 wait(1100)
 assert w.playing and w.p.time_pos>0
+for code in ("en","it"):
+ before=w.p.time_pos
+ d.set("language",code)
+ wait(180)
+ assert w.playing and w.p.time_pos>before
 for key in player.THEMES:
  w._on_theme_changed(key)
  d.change(key)
@@ -92,6 +97,10 @@ w.play_i(1)
 wait(2100)
 print('video',w.p.current_vo,w.p.time_pos,w.p.width)
 assert w.p.current_vo and w.p.time_pos>0 and w.video.isVisible()
+before=w.p.time_pos
+d.set("language","en")
+wait(240)
+assert w.video.isVisible() and w.p.time_pos>before
 assert w.video.audio.count()==3 and w.video.subs.count()==2
 w.video.audio.setCurrentIndex(2)
 w.video.select(w.video.audio,"aid")

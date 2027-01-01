@@ -1,4 +1,5 @@
 """Transactional playlist and queue storage. JSON is import/export only."""
+from language import tr
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 import hashlib
@@ -56,7 +57,7 @@ def _connect(path, mode):
             with db:
                 yield db
     except sqlite3.Error as exc:
-        raise OSError(f"Archivio SQLite: {exc}") from exc
+        raise OSError(f"{tr('Archivio SQLite: ')}{exc}") from exc
 
 
 def _fingerprint(files):
@@ -86,20 +87,20 @@ def _write_queue(db, items):
 def _read(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version not in (2, 3, 4):
-        raise ValueError("Versione SQLite non supportata")
+        raise ValueError(tr("Versione SQLite non supportata"))
     if db.execute("PRAGMA integrity_check").fetchone() != ("ok",) or db.execute(
             "PRAGMA foreign_key_check").fetchone():
-        raise ValueError("Archivio SQLite danneggiato")
+        raise ValueError(tr("Archivio SQLite danneggiato"))
     session = db.execute("SELECT active,cursor,revision,sources FROM session WHERE singleton=1").fetchone()
     if not session:
-        raise ValueError("Sessione mancante")
+        raise ValueError(tr("Sessione mancante"))
     active, index, revision, sources = session
     entries = {key: dict(name=name, idx=cursor, items=[], ids=[])
                for key, name, cursor in db.execute("SELECT id,name,cursor FROM playlists ORDER BY pos")}
     if type(revision) is not int or revision < 0 or not isinstance(sources, str):
-        raise ValueError("Revisione archivio non valida")
+        raise ValueError(tr("Revisione archivio non valida"))
     if not isinstance(active, str) or active not in entries:
-        raise ValueError("Playlist attiva mancante")
+        raise ValueError(tr("Playlist attiva mancante"))
     for key, uid, path in db.execute(
             "SELECT e.playlist,e.id,t.path FROM entries e JOIN tracks t ON e.track=t.id ORDER BY e.playlist,e.pos"):
         entries[key]["ids"].append(uid)
@@ -108,13 +109,13 @@ def _read(db):
         idx = entry["idx"]
         validate_tracks(entry)
         if entry["idx"] != idx or not isinstance(entry["name"], str) or not entry["name"].strip():
-            raise ValueError("Playlist non valida")
+            raise ValueError(tr("Playlist non valida"))
     rows = db.execute("SELECT q.id,t.path,q.source FROM queue q JOIN tracks t ON q.track=t.id ORDER BY q.pos")
     queue = PlaybackQueue((QueueItem(*row) for row in rows), index)
     for item in queue.items:
         if (not isinstance(item.path, str) or not isinstance(item.source, str)
                 or not isinstance(item.id, str) or not item.id.isascii() or not item.id.isalnum()):
-            raise ValueError("Voce di riproduzione non valida")
+            raise ValueError(tr("Voce di riproduzione non valida"))
     resume = None
     if version >= 3 and queue.current:
         row = db.execute("SELECT resume_id,seconds,file_size,mtime_ns FROM session WHERE singleton=1").fetchone()
@@ -174,7 +175,7 @@ class SQLiteLibrary(Library):
     def append(self, paths):
         paths = list(paths)
         if not all(isinstance(path, str) for path in paths):
-            raise ValueError("Percorso non valido")
+            raise ValueError(tr("Percorso non valido"))
         entry = self.current
         # Replace both lists together. Already submitted snapshots keep the old lists.
         entry["items"] = entry["items"] + paths
@@ -257,7 +258,7 @@ class SQLiteLibrary(Library):
                     out.flush()
                     os.fsync(out.fileno())
                 if target.read_bytes() != raw:
-                    raise OSError("Backup JSON non verificato")
+                    raise OSError(tr("Backup JSON non verificato"))
         with TemporaryDirectory(dir=directory) as tmp:
             candidate = Path(tmp) / self.database.name
             with _connect(candidate, "rwc") as db:
@@ -274,9 +275,9 @@ class SQLiteLibrary(Library):
                 entries, active, restored, _, _, _ = _read(db)
             if (list(entries.items()) != list(source.entries.items()) or active != source.active
                     or restored.items != queue.items or restored.index != queue.index):
-                raise ValueError("Verifica della migrazione non riuscita")
+                raise ValueError(tr("Verifica della migrazione non riuscita"))
             if self._sources() != files:
-                raise ValueError("I file JSON sono cambiati durante la migrazione")
+                raise ValueError(tr("I file JSON sono cambiati durante la migrazione"))
             candidate.chmod(0o600)
             os.link(candidate, self.database)  # Atomic, never replace a concurrent archive.
 
@@ -305,7 +306,7 @@ class SQLiteLibrary(Library):
 
     def save_async(self):
         if not self.writable:
-            raise ValueError("Archivio non caricato o non aggiornato. Salvataggio disabilitato.")
+            raise ValueError(tr("Archivio non caricato o non aggiornato. Salvataggio disabilitato."))
         if self._executor is None:
             self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="playlist")
         # Entry metadata is mutable, lists are copy-on-write and queue items are frozen.
@@ -347,7 +348,7 @@ class SQLiteLibrary(Library):
                                   queue_state, self._revision))
             if changed.rowcount != 1:
                 self.writable = False
-                raise ValueError("Archivio modificato da un'altra istanza. Esportare prima di riaprire.")
+                raise ValueError(tr("Archivio modificato da un'altra istanza. Esportare prima di riaprire."))
             write_collections(db, self._saved_collections, collections)
             deleted = self._saved_ids.keys() - entries.keys()
             db.executemany("DELETE FROM playlists WHERE id=?", ((key,) for key in deleted))
@@ -380,12 +381,12 @@ class SQLiteLibrary(Library):
         if (target in (self.path.resolve(), self.legacy.resolve(), (root / "settings.json").resolve())
                 or (target.parent == root and target.name.startswith(self.database.name))
                 or any(p.parent == root and p.name.startswith("backup-v1-") for p in target.parents)):
-            raise ValueError("Destinazione riservata agli archivi di DrakoWave")
+            raise ValueError(tr("Destinazione riservata agli archivi di DrakoWave"))
 
     def _check_json(self, path):
         self._check_destination(path)
         if path.suffix.lower() != ".json" or path.is_symlink():
-            raise ValueError("Scegli un file JSON per l’esportazione")
+            raise ValueError(tr("Scegli un file JSON per l’esportazione"))
 
     def export(self, path):
         self._check_json(path)

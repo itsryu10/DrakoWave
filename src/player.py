@@ -1,3 +1,5 @@
+import language
+from language import tr
 from branding import application_icon
 from draco import Navigation, surface
 from engine import PlaybackMixin
@@ -66,8 +68,10 @@ class TrackDelegate(QStyledItemDelegate):
         path = index.data(Qt.ItemDataRole.UserRole)
         track = self.win.covers.get(path)
         title, artist = (track.title, track.artist) if track else (Path(path).stem, UNKNOWN)
-        if artist == UNKNOWN and panel and panel.tracks.video.get(path):
+        if artist is UNKNOWN and panel and panel.tracks.video.get(path):
             artist = "Video"
+        elif artist is UNKNOWN:
+            artist = tr(UNKNOWN)
         if panel:
             if panel.view == "history":
                 artist = panel.timestamps.get(index.data(IDENTITY), "") + " · " + artist
@@ -134,8 +138,11 @@ class TrackLabel(QLabel):
         self.setMinimumWidth(1)
         self.scroll = scroll
         self.motion = QTimer(self, interval=33)
-        self.motion.timeout.connect(self.update)
+        self.motion.timeout.connect(self._advance)
         self.setText(value)
+
+    def _advance(self):
+        self.update()
 
     def setText(self, value):
         self._full = value
@@ -235,10 +242,10 @@ class BarView(QWidget):
             for text, tip, fn in specs:
                 b = win._button(text, tip, fn); b.setFixedSize(size, size); r.addWidget(b); out.append(b)
             right.addLayout(r); return out
-        self.dots = row((("", "Minimizza", win.showMinimized), ("", "Chiudi", win.close)), 13)
+        self.dots = row((("", tr("Minimizza"), win.showMinimized), ("", tr("Chiudi"), win.close)), 13)
         for b, c in zip(self.dots, ("#febc2e", "#ff5f57")): b.setStyleSheet(f"QPushButton{{background:{c};border:none;border-radius:6px;}}")
-        self.bp, self.bplay, self.bn = row((("\u23ee", "Precedente", win.prev), ("\u25b6", "Play / Pausa", win.toggle), ("\u23ed", "Successivo", win.next)), 46)
-        self.bo, self.bs, self.br, self.bpl, self.btheme = row((("\U0001f4c2", "Apri file o cartella", win.open_files), ("\U0001f500", "Casuale", win.toggle_shuf), ("\U0001f501", "Ripeti brano", win.toggle_rep), ("\u2630", "Playlist", win.toggle_playlist), ("\U0001f3a8", "Impostazioni", win._theme_menu)), 32)
+        self.bp, self.bplay, self.bn = row((("\u23ee", tr("Precedente"), win.prev), ("\u25b6", tr("Play / Pausa"), win.toggle), ("\u23ed", tr("Successivo"), win.next)), 46)
+        self.bo, self.bs, self.br, self.bpl, self.btheme = row((("\U0001f4c2", tr("Apri file o cartella"), win.open_files), ("\U0001f500", tr("Casuale"), win.toggle_shuf), ("\U0001f501", tr("Ripeti brano"), win.toggle_rep), ("\u2630", "Playlist", win.toggle_playlist), ("\U0001f3a8", tr("Impostazioni"), win._theme_menu)), 32)
         self.vs = QSlider(Qt.Orientation.Horizontal); self.vs.setRange(0, 100); self.vs.setFixedWidth(184); right.addWidget(self.vs, alignment=Qt.AlignmentFlag.AlignRight); h.addLayout(right)
         self.sl.sliderPressed.connect(lambda: setattr(win, "_seek", True)); self.sl.sliderMoved.connect(self._move); self.sl.sliderReleased.connect(win._seek_rel)
         self.vs.valueChanged.connect(win.vs.setValue)
@@ -318,8 +325,9 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.setWindowTitle("DrakoWave"); self.setWindowIcon(application_icon()); self.resize(460, 620); self.setMinimumSize(400, 560)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); self.setAcceptDrops(True)
-        self._drag = None; self._seek = False; self.library = SQLiteLibrary(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
         preferences = settings.read(SETTINGS_PATH)
+        preferences["language"] = language.select(preferences.get("language"))
+        self._drag = None; self._seek = False; self.library = SQLiteLibrary(Path.home() / ".config/beatframe"); self.shuf = False; self.rep = False
         self.bg1, self.bg2 = QColor(72, 58, 76), QColor(28, 32, 48); self.theme_mode = settings.theme(preferences)
         self.prefs = preferences
         self.appearance = preferences.setdefault("appearance", {})
@@ -370,30 +378,30 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         root = QWidget(self); self.setCentralWidget(root)
         lay = QVBoxLayout(root); lay.setContentsMargins(34, 18, 34, 22); lay.setSpacing(8)
         top = QHBoxLayout(); top.setSpacing(8)
-        for color, tip, fn in (("#ff5f57", "Chiudi", self.close), ("#febc2e", "Minimizza", self.showMinimized), ("#28c840", "Massimizza", self._max)):
+        for color, tip, fn in (("#ff5f57", tr("Chiudi"), self.close), ("#febc2e", tr("Minimizza"), self.showMinimized), ("#28c840", tr("Massimizza"), self._max)):
             b = self._button("", tip, fn); b.setFixedSize(13, 13); b.setStyleSheet(f"QPushButton{{background:{color};border:none;border-radius:6px;}}"); top.addWidget(b)
         top.addStretch(); self.brand = QLabel("DrakoWave"); top.addWidget(self.brand); top.addStretch(); top.addSpacing(55); self.titlebar = QWidget(); self.titlebar.setLayout(top); top.setContentsMargins(0,0,0,0); lay.addWidget(self.titlebar); lay.addSpacing(10)
         self.stage = QStackedWidget(); self.stage.setMinimumHeight(196)
-        cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel("Trascina qui\naudio o video"); self.cov.setFixedSize(COVER, COVER)
+        cw = QWidget(); cl = QHBoxLayout(cw); cl.setContentsMargins(0, 0, 0, 0); self.cov = QLabel(tr("Trascina qui\naudio o video")); self.cov.setFixedSize(COVER, COVER)
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
         self.vw = VideoSurface()
         lay.addWidget(self.stage, stretch=1)
-        self.lt = TrackLabel("Nessun file", self.prefs.get("scroll_titles", True)); self.la = TrackLabel("Apri o trascina un file"); self.lb = TrackLabel("")
+        self.lt = TrackLabel(tr("Nessun file"), self.prefs.get("scroll_titles", True)); self.la = TrackLabel(tr("Apri o trascina un file")); self.lb = TrackLabel("")
         for l in (self.lt, self.la, self.lb): l.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.addWidget(l)
-        self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); self.sl.installEventFilter(self); self.sl.setToolTip("Avanzamento")
+        self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); self.sl.installEventFilter(self); self.sl.setToolTip(tr("Avanzamento"))
         self.sl.sliderPressed.connect(lambda: setattr(self, "_seek", True)); self.sl.sliderMoved.connect(self._seek_to_val); self.sl.sliderReleased.connect(self._seek_rel); lay.addWidget(self.sl)
         times = QHBoxLayout(); self.le = QLabel("0:00"); self.lr = QLabel("-0:00"); times.addWidget(self.le); times.addStretch(); times.addWidget(self.lr); lay.addLayout(times)
         self.dial = Dial(self); lay.addSpacing(8); lay.addWidget(self.dial)
-        self.bp = self._button("\u23ee", "Precedente", self.prev, self.dial); self.bplay = self._button("\u25b6", "Play / Pausa", self.toggle, self.dial)
-        self.bn = self._button("\u23ed", "Successivo", self.next, self.dial)
-        self.bmenu = self._button("LISTA", "Playlist", self.toggle_playlist, self.dial); self.btheme2 = self._button("⚙", "Impostazioni", self._theme_menu, self.dial)
+        self.bp = self._button("\u23ee", tr("Precedente"), self.prev, self.dial); self.bplay = self._button("\u25b6", tr("Play / Pausa"), self.toggle, self.dial)
+        self.bn = self._button("\u23ed", tr("Successivo"), self.next, self.dial)
+        self.bmenu = self._button(tr("LISTA"), "Playlist", self.toggle_playlist, self.dial); self.btheme2 = self._button("⚙", tr("Impostazioni"), self._theme_menu, self.dial)
         vr = QHBoxLayout(); vr.setContentsMargins(24, 2, 24, 2)
         self.vs = QSlider(Qt.Orientation.Horizontal); self.vs.setRange(0, 100); self.vs.setValue(80); self.vs.setToolTip("Volume: 80%"); self.vs.valueChanged.connect(self._set_vol)
         self.vol_icons = [QLabel("\U0001f508"), QLabel("\U0001f50a")]
         vr.addWidget(self.vol_icons[0]); vr.addWidget(self.vs, stretch=1); vr.addWidget(self.vol_icons[1]); lay.addLayout(vr)
         br = QHBoxLayout()
-        self.bo = self._button("\U0001f4c2", "Apri file o cartella", self.open_files); self.bs = self._button("\U0001f500", "Casuale", self.toggle_shuf)
-        self.br = self._button("\U0001f501", "Ripeti brano", self.toggle_rep); self.btheme = self._button("Tema", "Impostazioni", self._theme_menu)
+        self.bo = self._button("\U0001f4c2", tr("Apri file o cartella"), self.open_files); self.bs = self._button("\U0001f500", tr("Casuale"), self.toggle_shuf)
+        self.br = self._button("\U0001f501", tr("Ripeti brano"), self.toggle_rep); self.btheme = self._button(tr("Tema"), tr("Impostazioni"), self._theme_menu)
         self.bpl = self._button("\u2630", "Playlist", self.toggle_playlist)
         for b in (self.bo, self.bs, self.br, self.bpl): b.setFixedSize(38, 38)
         self.btheme.setFixedHeight(34)
@@ -408,8 +416,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         outer.setSpacing(0)
         outer.addWidget(box, 1)
         outer.addWidget(self.bar)
-        self.bpl.setText("LISTA")
-        self.bar.bpl.setText("LISTA")
+        self.bpl.setText(tr("LISTA"))
+        self.bar.bpl.setText(tr("LISTA"))
         self.bpl.setFixedWidth(58)
         self.bar.bpl.setFixedWidth(54)
         self.bar.btheme.setText("⚙")
@@ -453,7 +461,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             return
         track = self.covers.get(path)
         self.lt.setText(track.title if track else Path(path).stem)
-        self.la.setText(track.artist if track else UNKNOWN)
+        self._missing_artist = not track or track.artist is UNKNOWN
+        self.la.setText(tr(UNKNOWN) if self._missing_artist else track.artist)
         self.lb.setText(track.album if track else "")
         pix = artwork(self.covers, path, track)
         self.publish_art(pix)
@@ -532,7 +541,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.dial.update()
         for w in (self.bmenu, self.btheme2): w.setVisible(wheel)
         for w in (self.bpl, self.btheme): w.setVisible(not wheel)
-        self.btheme.setText("⚙" if self.expanded else "Impostazioni")
+        self.btheme.setText("⚙" if self.expanded else tr("Impostazioni"))
         self.lb.setVisible(not wheel)
         self._style_cover(); self.pl_panel.restyle()
         self.root_view.setVisible(skin != "barra"); self.bar.setVisible(skin == "barra"); self.bar.restyle()
@@ -622,8 +631,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def add_tracks(self):
         patterns = " ".join("*" + ext for ext in sorted(ALL_EXTS))
-        files, _ = QFileDialog.getOpenFileNames(self, "Aggiungi brani", str(Path.home()),
-                                                f"Audio e video ({patterns})")
+        files, _ = QFileDialog.getOpenFileNames(self, tr("Aggiungi brani"), str(Path.home()),
+                                                f"{tr('Audio e video (')}{patterns})")
         if files:
             self.library.append(files)
             self.playlist_changed()
@@ -632,10 +641,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         if not self.queue.modified or not self.queue.visible:
             return True
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Riproduzione modificata")
-        dialog.setText(f"Sostituire i {len(self.queue.visible)} brani in riproduzione?")
-        replace = dialog.addButton("Sostituisci", QMessageBox.ButtonRole.AcceptRole)
-        append = dialog.addButton("Aggiungi in fondo", QMessageBox.ButtonRole.ActionRole)
+        dialog.setWindowTitle(tr("Riproduzione modificata"))
+        dialog.setText(f"{tr('Sostituire i ')}{len(self.queue.visible)}{tr(' brani in riproduzione?')}")
+        replace = dialog.addButton(tr("Sostituisci"), QMessageBox.ButtonRole.AcceptRole)
+        append = dialog.addButton(tr("Aggiungi in fondo"), QMessageBox.ButtonRole.ActionRole)
         dialog.addButton(QMessageBox.StandardButton.Cancel)
         dialog.exec()
         if dialog.clickedButton() is append:
@@ -685,7 +694,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             if not self._file_stamp:
                 # Removable drive or unavailable file. Keep the point for a later retry.
                 self.lt.setText(Path(path).name)
-                self.la.setText("File non disponibile")
+                self.la.setText(tr("File non disponibile"))
                 self.bar.sync()
                 return
             self._restored_idle = True
@@ -836,7 +845,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def toggle_shuf(self):
         self.shuf = not self.shuf
         self.queue.reset_shuffle()
-        self.bs.setToolTip("Casuale (attivo)" if self.shuf else "Casuale (off)")
+        self.bs.setToolTip(tr("Casuale (attivo)") if self.shuf else tr("Casuale (off)"))
         self._style_toggle(self.bs, self.bar.bs, self.shuf)
 
     def remember_extent(self):
@@ -882,7 +891,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def _autosave(self):
         try:
-            self.pl_panel.save.setText("Salvataggio…")
+            self.pl_panel.save.setText(tr("Salvataggio…"))
             self._last_save = self.library.save_async()
             self._last_save.add_done_callback(self._saved.emit)
         except (OSError, ValueError) as exc:
@@ -890,10 +899,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self._report_save_error(exc)
 
     def _report_save_error(self, error):
-        self.pl_panel.save.setText("Riprova")
+        self.pl_panel.save.setText(tr("Riprova"))
         if self._save_error != str(error):
             self._save_error = str(error)
-            QMessageBox.warning(self, "Playlist non salvate", str(error))
+            QMessageBox.warning(self, tr("Playlist non salvate"), str(error))
 
     @pyqtSlot(object)
     def _save_finished(self, future):
@@ -903,7 +912,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self._report_save_error(future.exception())
         else:
             self._save_error = None
-            self.pl_panel.save.setText("Salvata ✓")
+            self.pl_panel.save.setText(tr("Salvata ✓"))
 
     def save_playlist(self):
         try:
@@ -912,7 +921,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self._save_error = None
         except (OSError, ValueError) as exc:
             self._save_error = str(exc)
-            QMessageBox.warning(self, "Playlist non salvate", str(exc))
+            QMessageBox.warning(self, tr("Playlist non salvate"), str(exc))
             return False
         return True
 
@@ -920,18 +929,18 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         try:
             self.library.load()
             if self.library.source_changed:
-                QMessageBox.warning(self, "Archivio JSON cambiato",
-                    "I JSON originali sono cambiati dopo la migrazione. Uso SQLite senza sovrascriverli.")
+                QMessageBox.warning(self, tr("Archivio JSON cambiato"),
+                    tr("I JSON originali sono cambiati dopo la migrazione. Uso SQLite senza sovrascriverli."))
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Errore archivio playlist",
-                                f"Modifiche non salvate. Puoi esportare la playlist in JSON.\n{exc}")
+            QMessageBox.warning(self, tr("Errore archivio playlist"),
+                                tr("Modifiche non salvate. Puoi esportare la playlist in JSON.\n") + str(exc))
         self.pl_panel.refresh_selector()
         self._refresh_playlist()
 
     def toggle_rep(self):
         self.rep = not self.rep
         self.p.loop_file = "inf" if self.rep and not self._playing_video else "no"
-        self.br.setToolTip("Ripeti brano (attivo)" if self.rep else "Ripeti brano (off)")
+        self.br.setToolTip(tr("Ripeti brano (attivo)") if self.rep else tr("Ripeti brano (off)"))
         self._style_toggle(self.br, self.bar.br, self.rep)
     def _seek_to_val(self, val):
         self._last_sample = None
@@ -1017,8 +1026,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
                 raise ValueError(self._save_error)
         except (OSError, ValueError) as exc:
             buttons = QMessageBox.StandardButton
-            answer = QMessageBox.warning(self, "Playlist non salvate",
-                f"{exc}\nChiudere perdendo le modifiche non salvate?",
+            answer = QMessageBox.warning(self, tr("Playlist non salvate"),
+                str(exc) + tr("\nChiudere perdendo le modifiche non salvate?"),
                 buttons.Discard | buttons.Cancel, buttons.Cancel)
             if answer != buttons.Discard:
                 e.ignore()
@@ -1036,7 +1045,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             self.pl_panel.scan.set()
         self.library.close()
         self.covers.enable(False)
-        self.tmr.stop()
+        for timer in self.findChildren(QTimer):
+            timer.stop()
         self._invalidate_playback()
         if getattr(self, "tray", None): self.tray.hide()
         self.vw.release()

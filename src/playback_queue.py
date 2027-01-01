@@ -1,4 +1,5 @@
 """Playback order is independent of the playlist currently being edited."""
+from language import tr
 from dataclasses import dataclass
 import random
 from uuid import uuid4
@@ -15,7 +16,7 @@ class PlaybackQueue:
     def __init__(self, items=(), index=-1):
         self.items = tuple(items)
         if type(index) is not int or not (0 <= index < len(self.items) or (not self.items and index == -1)):
-            raise ValueError("Posizione di riproduzione non valida")
+            raise ValueError(tr("Posizione di riproduzione non valida"))
         self.index = index
         self.modified = False
         self.detached = False
@@ -44,10 +45,10 @@ class PlaybackQueue:
 
     def restore_state(self, state):
         if not isinstance(state, dict) or not isinstance(state.get("priority", []), list):
-            raise ValueError("Stato coda non valido")
+            raise ValueError(tr("Stato coda non valido"))
         if (not isinstance(state.get("successor"), (str, type(None)))
                 or any(not isinstance(i, str) for i in state.get("priority", []))):
-            raise ValueError("Riferimento coda non valido")
+            raise ValueError(tr("Riferimento coda non valido"))
         self.modified = bool(state.get("modified"))
         self.detached = bool(state.get("detached") and self.current)
         ids = {x.id for x in self.visible}
@@ -61,7 +62,7 @@ class PlaybackQueue:
         ids = [row.id for row in rows]
         live = set(ids)
         if len(live) != len(ids):
-            raise ValueError("Identificativo coda duplicato")
+            raise ValueError(tr("Identificativo coda duplicato"))
         keep = current and current.id in live
         detached = bool(current and playing and not keep)
         if detached:

@@ -1,4 +1,5 @@
 """Local collections. Snapshots handed to the SQLite writer are never mutated."""
+from language import tr
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import NamedTuple
@@ -66,7 +67,7 @@ def read_collections(db):
         "SELECT id,path,started FROM history ORDER BY started DESC,rowid DESC LIMIT ?", (HISTORY_LIMIT,)))
     for event in history:
         if not isinstance(event.started, str) or datetime.fromisoformat(event.started).tzinfo is None:
-            raise ValueError("Data della cronologia non valida")
+            raise ValueError(tr("Data della cronologia non valida"))
     images = {}
     artwork = {(scope, key): images.setdefault(image, image)
                for scope, key, image in db.execute("SELECT * FROM artwork")}

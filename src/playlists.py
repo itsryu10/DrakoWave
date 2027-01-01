@@ -1,4 +1,5 @@
 """DrakoWave playlist storage. Only paths are shared between playlists."""
+from language import tr
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -19,13 +20,13 @@ def write_json(path, data):
 
 def validate_tracks(entry):
     if not isinstance(entry, dict) or not isinstance(entry.get("items"), list):
-        raise ValueError("Elenco dei brani non valido")
+        raise ValueError(tr("Elenco dei brani non valido"))
     items = entry["items"]
     if not all(isinstance(item, str) for item in items):
-        raise ValueError("Percorso non valido")
+        raise ValueError(tr("Percorso non valido"))
     index = entry.get("idx", 0)
     if type(index) is not int:
-        raise ValueError("Indice non valido")
+        raise ValueError(tr("Indice non valido"))
     entry["idx"] = min(max(index, 0), len(items) - 1)
 
 
@@ -61,7 +62,7 @@ class Library:
         def unique(pairs):
             obj = dict(pairs)
             if len(obj) != len(pairs):
-                raise ValueError("Chiave JSON duplicata")
+                raise ValueError(tr("Chiave JSON duplicata"))
             return obj
 
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
@@ -70,24 +71,24 @@ class Library:
             self.current.update(items=data["items"], idx=data["idx"])
             return
         if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
-            raise ValueError("Formato archivio non supportato")
+            raise ValueError(tr("Formato archivio non supportato"))
         entries, active = data.get("playlists"), data.get("active")
         if not isinstance(entries, dict) or not isinstance(active, str) or active not in entries:
-            raise ValueError("Playlist attiva non valida")
+            raise ValueError(tr("Playlist attiva non valida"))
         for entry in entries.values():
             validate_tracks(entry)
             if not isinstance(entry.get("name"), str) or not entry["name"].strip():
-                raise ValueError("Nome playlist non valido")
+                raise ValueError(tr("Nome playlist non valido"))
         self.entries, self.active = entries, active
 
     def save(self):
         if not self.writable:
-            raise ValueError("Archivio non caricato. Salvataggio disabilitato per proteggere i dati.")
+            raise ValueError(tr("Archivio non caricato. Salvataggio disabilitato per proteggere i dati."))
         write_json(self.path, {"version": 1, "active": self.active, "playlists": self.entries})
 
     def export(self, path):
         if path.resolve() in (self.path.resolve(), self.legacy.resolve()):
-            raise ValueError("Scegli un file diverso dagli archivi di DrakoWave.")
+            raise ValueError(tr("Scegli un file diverso dagli archivi di DrakoWave."))
         write_json(path, {"items": self.current["items"], "idx": self.current["idx"]})
 
     def suggest(self, prefix="Playlist"):
@@ -100,10 +101,10 @@ class Library:
     def checked_name(self, name, exclude=None):
         name = name.strip()
         if not name:
-            raise ValueError("Inserisci un nome.")
+            raise ValueError(tr("Inserisci un nome."))
         if any(key != exclude and e["name"].casefold() == name.casefold()
                for key, e in self.entries.items()):
-            raise ValueError("Esiste già una playlist con questo nome.")
+            raise ValueError(tr("Esiste già una playlist con questo nome."))
         return name
 
     def create(self, name=None, duplicate=False):

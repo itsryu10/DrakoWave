@@ -1,3 +1,4 @@
+from language import tr
 import os
 import unittest
 from pathlib import Path
@@ -418,7 +419,7 @@ class RenderingTests(unittest.TestCase):
         source = {"color_transfer": "smpte2084", "side_data_list": [
             {"dv_profile": 8, "dv_bl_signal_compatibility_id": 1},
             {"side_data_type": "HDR Dynamic Metadata SMPTE2094-40"}]}
-        self.assertIn("profilo 8", hdr(source))
+        self.assertIn(tr("Dolby Vision profilo ") + "8", hdr(source))
         self.assertIn("HDR10+", hdr(source))
         self.assertIn("PQ", hdr(source))
 
@@ -499,3 +500,31 @@ class RenderingTests(unittest.TestCase):
         path.write_text(json.dumps(dict(skin=skin, colors=options)))
         with self.assertRaises(ValueError):
             read_preset(path)
+
+    def test_change_language_live(self):
+        from preferences import Preferences
+        w = self.win
+        d = Preferences(w, player.SETTINGS_PATH)
+        engine = w.p
+        w._loaded = True
+        w.lt.setText("Impostazioni")
+        engine.reset_mock()
+        for code, text in (("it", "Impostazioni"), ("en", "Settings"), ("it", "Impostazioni")):
+            d.set("language", code)
+            self.assertIn(text, d.windowTitle())
+            self.assertEqual(w.btheme.toolTip(), text)
+            self.assertEqual(w.lt.text(), "Impostazioni")
+            self.assertEqual(player.settings.read(player.SETTINGS_PATH)["language"], code)
+            self.assertTrue(all(b.toolTip() for b in (*d.controls.values(), *d.colors.values())))
+            self.assertIs(w.p, engine)
+            engine.command.assert_not_called()
+        w._loaded = False
+
+    def test_catalog(self):
+        import ast
+        import language
+        for path in Path(player.__file__).parent.glob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and isinstance(node.args[0], ast.Constant):
+                    self.assertTrue(language.EN.get(node.args[0].value), (path, node.lineno))
+        self.assertTrue(all(source.strip() and text.strip() for source, text in language.EN.items()))

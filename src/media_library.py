@@ -1,4 +1,5 @@
 """Folder-backed, read-only catalogs independent of playlist editing."""
+from language import tr
 from collections import OrderedDict
 from io import BytesIO
 import hashlib
@@ -170,12 +171,12 @@ class Catalog(QWidget):
         self.status = QLabel()
         header.addWidget(self.status, 1)
         if video:
-            header.addWidget(win._button("LISTA", "Torna al player compatto", win.toggle_playlist))
-        header.addWidget(win._button("Aggiorna", "Ripeti scansione", lambda: self.scan(True)))
-        header.addWidget(win._button("Cartelle", "Gestisci cartelle", lambda: win._theme_menu(section="Libreria video" if video else "Libreria e copertine")))
+            header.addWidget(win._button(tr("LISTA"), tr("Torna al player compatto"), win.toggle_playlist))
+        header.addWidget(win._button(tr("Aggiorna"), tr("Ripeti scansione"), lambda: self.scan(True)))
+        header.addWidget(win._button(tr("Cartelle"), tr("Gestisci cartelle"), lambda: win._theme_menu(section="Libreria video" if video else "Libreria e copertine")))
         layout.addLayout(header)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Cerca video…" if video else "Cerca musica…")
+        self.search.setPlaceholderText(tr("Cerca video…") if video else tr("Cerca musica…"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.filter)
         layout.addWidget(self.search)
@@ -201,6 +202,7 @@ class Catalog(QWidget):
         if not force and self.snapshot == folders:
             return
         self.snapshot = folders
+        self.scan_done = False
         self.token.set()
         self.token = token = Event()
         if not self.video:
@@ -208,7 +210,7 @@ class Catalog(QWidget):
         self.list.clear()
         self.albums.clear()
         self.win.navigation.home.schedule()
-        self.status.setText("Scansione…")
+        self.status.setText(tr("Scansione…"))
         kind = self.kind
 
         def run():
@@ -272,12 +274,19 @@ class Catalog(QWidget):
                     item.setText(text)
             self.list.addItem(item)
             item.setHidden(self.search.text().casefold() not in text.casefold())
-        count = self.list.count()
+        self.scan_done = done
         self.win.navigation.home.schedule()
-        title = "Video" if self.video else "Musica"
-        self.status.setText(f"{title} · {count}" + ("" if done else " · scansione…"))
+        self.refresh_status()
+
+    def refresh_status(self):
+        if self.snapshot is None:
+            return
+        done = getattr(self, "scan_done", False)
+        count = self.list.count()
+        title = "Video" if self.video else tr("Musica")
+        self.status.setText(f"{title} · {count}" + ("" if done else tr(" · scansione…")))
         if done and not count:
-            self.status.setText("Nessun risultato · verifica le cartelle")
+            self.status.setText(tr("Nessun risultato · verifica le cartelle"))
 
     def filter(self, text):
         for i in range(self.list.count()):

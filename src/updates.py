@@ -1,4 +1,5 @@
 """GitHub release discovery and signed per-user installations."""
+from language import tr
 import os
 import sys
 import hashlib
@@ -46,11 +47,11 @@ def authenticate(tag, manifest, signature, key):
                                  "-pubin", "-inkey", str(key), "-in", str(message),
                                  "-sigfile", str(sig)], capture_output=True, timeout=5)
         if result.returncode:
-            raise ValueError("Firma non valida")
+            raise ValueError(tr("Firma non valida"))
     data = json.loads(manifest)
     if (data["tag"] != tag or version(tag) <= version(VERSION)
             or data["repo"] != REPO or not re.fullmatch("[0-9a-f]{64}", data["sha256"])):
-        raise ValueError("Manifesto non valido")
+        raise ValueError(tr("Manifesto non valido"))
     return data["sha256"]
 
 
@@ -63,9 +64,9 @@ def switch(root, target):
 def activate(root, archive, digest, installed):
     current = root / "current"
     if not current.is_symlink() or current.resolve(strict=True) != installed:
-        raise ValueError("Richiesta installazione utente gestita")
+        raise ValueError(tr("Richiesta installazione utente gestita"))
     if hashlib.sha256(archive).hexdigest() != digest:
-        raise ValueError("Integrità non verificata")
+        raise ValueError(tr("Integrità non verificata"))
     with TemporaryDirectory(dir=root) as temp:
         package = Path(temp) / "package.zip"
         package.write_bytes(archive)
@@ -73,17 +74,17 @@ def activate(root, archive, digest, installed):
         stage.mkdir()
         with ZipFile(package) as bundle:
             if sum(i.file_size for i in bundle.infolist()) > LIMIT * 4:
-                raise ValueError("Archivio troppo grande")
+                raise ValueError(tr("Archivio troppo grande"))
             for item in bundle.infolist():
                 if not re.fullmatch(r"[a-z_]+\.py|icon\.png|LICENSE|THIRD_PARTY\.md|release\.pem", item.filename):
-                    raise ValueError("File inatteso")
+                    raise ValueError(tr("File inatteso"))
                 with (stage / item.filename).open("xb") as out:
                     out.write(bundle.read(item))
         for filename in ("player.py", "updates.py", "release.pem", "icon.png", "LICENSE"):
             if not (stage / filename).is_file():
-                raise ValueError("Pacchetto incompleto")
+                raise ValueError(tr("Pacchetto incompleto"))
         if (stage / "release.pem").read_bytes() != (installed / "release.pem").read_bytes():
-            raise ValueError("Chiave inattesa")
+            raise ValueError(tr("Chiave inattesa"))
         for path in stage.glob("*.py"):
             compile(path.read_bytes(), str(path), "exec")
         destination = root / uuid4().hex
@@ -97,17 +98,18 @@ def activate(root, archive, digest, installed):
 class UpdateDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("Aggiornamenti DrakoWave")
+        self.setWindowTitle(tr("Aggiornamenti DrakoWave"))
         self.resize(460, 340)
         self.network = QNetworkAccessManager(self)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"Installata {VERSION}"))
+        self.installed = QLabel(tr("Installata ") + VERSION)
+        layout.addWidget(self.installed)
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         self.notes = QTextBrowser()
         self.progress = QProgressBar()
-        self.install = QPushButton("Scarica e installa al prossimo avvio")
+        self.install = QPushButton(tr("Scarica e installa al prossimo avvio"))
         self.install.hide()
         self.install.clicked.connect(self.download)
         for widget in (self.status, self.notes, self.progress, self.install):
@@ -121,7 +123,7 @@ class UpdateDialog(QDialog):
             return
         self.install.hide()
         self.notes.clear()
-        self.status.setText("Controllo in corso…")
+        self.status.setText(tr("Controllo in corso…"))
         self.fetch(API, lambda data: self.result(latest(json.loads(data), beta), silent))
 
     def fetch(self, url, callback, limit=LIMIT):
@@ -149,7 +151,7 @@ class UpdateDialog(QDialog):
                     raise ValueError(reply.errorString())
                 callback(bytes(reply.readAll()))
             except Exception as error:
-                self.status.setText(f"Aggiornamento interrotto. {error}")
+                self.status.setText(f"{tr('Aggiornamento interrotto. ')}{error}")
 
         reply.downloadProgress.connect(progress)
         reply.finished.connect(finish)
@@ -157,24 +159,24 @@ class UpdateDialog(QDialog):
     def result(self, release, silent):
         self.install.hide()
         if not release:
-            self.status.setText("Nessuna versione nel canale selezionato")
+            self.status.setText(tr("Nessuna versione nel canale selezionato"))
             return
         self.tag = release["tag_name"]
         self.notes.setPlainText(release["body"] or "")
         if version(self.tag) <= version(VERSION):
-            self.status.setText(f"Ultima versione nel canale {self.tag}. Nessun aggiornamento.")
+            self.status.setText(f"{tr('Ultima versione nel canale ')}{self.tag}{tr('. Nessun aggiornamento.')}")
             return
         if silent:
             self.show()
-        self.status.setText(f"Disponibile {self.tag}. Installazione automatica disattivata nella beta. Consulta le note di rilascio.")
+        self.status.setText(f"{tr('Disponibile ')}{self.tag}{tr('. Consulta le note di rilascio.')}")
 
     def download(self):
         if self.install.isHidden() or self.busy:
             return
-        if QMessageBox.question(self, "Conferma", f"Installare {self.tag} al prossimo avvio?") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Conferma"), f"{tr('Installare ')}{self.tag}{tr(' al prossimo avvio?')}") != QMessageBox.StandardButton.Yes:
             return
         self.install.hide()
-        self.status.setText("Verifica della firma…")
+        self.status.setText(tr("Verifica della firma…"))
         self.fetch(self.base + "manifest.json", self.signature, 4096)
 
     def signature(self, manifest):
@@ -186,13 +188,13 @@ class UpdateDialog(QDialog):
 
     def apply(self, data, digest):
         activate(ROOT, data, digest, HERE)
-        self.status.setText("Installazione completata. Riavvia DrakoWave.")
+        self.status.setText(tr("Installazione completata. Riavvia DrakoWave."))
 
 
 def rollback(root):
     previous = root / "previous"
     if not previous.is_symlink() or not (previous / "player.py").is_file():
-        raise ValueError("Backup assente")
+        raise ValueError(tr("Backup assente"))
     switch(root, previous.resolve(strict=True))
 
 

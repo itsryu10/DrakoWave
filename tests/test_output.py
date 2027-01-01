@@ -1,3 +1,4 @@
+from language import tr
 import os
 import unittest
 from unittest.mock import patch, Mock
@@ -21,7 +22,7 @@ class OutputTests(unittest.TestCase):
             {"sink": 2, "properties": {"application.process.id": str(os.getpid())}}])),
             Mock(stdout=json.dumps([{"index": 2, "description": "DAC",
                                      "formats": ["pcm"], "sample_specification": "2ch"}]))]
-        self.assertIn("non verificato", sink_details())
+        self.assertEqual(tr("Percorso fisico non verificato"), sink_details())
         self.assertEqual(sink_details(), "DAC · 2ch · pcm")
 
     def test_pipewire_link(self):

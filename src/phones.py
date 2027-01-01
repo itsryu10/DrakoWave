@@ -1,4 +1,5 @@
 """USB discovery and ownership of private read-only FUSE mounts."""
+from language import tr
 import fcntl
 import json
 import logging
@@ -22,11 +23,11 @@ MODELS = json.loads((Path(__file__).resolve().parent.parent / "resources/phone-m
 def android_model(vendor, product):
     brand = MODELS["android"].get(vendor.lower())
     if not brand:
-        return "Dispositivo MTP"
+        return tr("Dispositivo MTP")
     for code, name in brand["models"].items():
         if product.casefold() in (code.casefold(), name.casefold()):
             return f"{brand['maker']} {name} · Android"
-    return f"{brand['maker']} · Dispositivo MTP"
+    return f"{brand['maker']}{tr(' · Dispositivo MTP')}"
 
 
 def attribute(key, field):
@@ -77,7 +78,7 @@ def ios_device(pair=True, serial=None):
     if serial:
         ids = [uid for uid in ids if uid.replace("-", "").lower() == serial.replace("-", "").lower()]
     if len(ids) != 1:
-        raise ValueError("Verifica usbmuxd e collega un solo dispositivo iOS.")
+        raise ValueError(tr("Verifica usbmuxd e collega un solo dispositivo iOS."))
     uid = ids[0]
     try:
         command("idevicepair", "-u", uid, "validate")
@@ -90,7 +91,7 @@ def ios_device(pair=True, serial=None):
         model = command("ideviceinfo", "-u", uid, "-k", "ProductType")
     except (OSError, subprocess.SubprocessError):
         model = "iOS"
-    return uid, MODELS["apple"].get(model, "iPad" if model.startswith("iPad") else "Dispositivo iOS")
+    return uid, MODELS["apple"].get(model, "iPad" if model.startswith("iPad") else tr("Dispositivo iOS"))
 
 
 class Phones:
@@ -119,7 +120,7 @@ class Phones:
                 try:
                     self.release(key)
                 except (OSError, subprocess.SubprocessError):
-                    logging.warning("Smontaggio non riuscito: %s", self.owned[key][0])
+                    logging.warning(tr("Smontaggio non riuscito: %s"), self.owned[key][0])
 
     def attach(self, key, name, multiple=False):
         kind = key[0]
@@ -129,7 +130,7 @@ class Phones:
         elif shutil.which("jmtpfs"):
             args = ["jmtpfs", f"-device={int(attribute(key, 'busnum'))},{int(key[2])}"]
         elif multiple:
-            raise ValueError("Per più dispositivi MTP usa jmtpfs o volumi desktop distinti.")
+            raise ValueError(tr("Per più dispositivi MTP usa jmtpfs o volumi desktop distinti."))
         else:
             args = ["mtpfs"]
         if self.closed.is_set():
@@ -147,7 +148,7 @@ class Phones:
                     break
                 time.sleep(.05)
             if not record:
-                raise ValueError("Montaggio non riuscito.")
+                raise ValueError(tr("Montaggio non riuscito."))
         except (OSError, ValueError, subprocess.SubprocessError):
             current = mounts().get(path)
             if current:
@@ -159,7 +160,7 @@ class Phones:
         self.owned[key] = path, record[0], name
         if not record[2]:
             self.release(key)
-            raise ValueError("Accesso in sola lettura non disponibile.")
+            raise ValueError(tr("Accesso in sola lettura non disponibile."))
 
     def desktop_roots(self, kind):
         scheme = "afc" if kind == "ios" else "mtp"
@@ -203,11 +204,11 @@ class Phones:
                                 self.attach(key, name, sum(k[0] == kind for k in devices) > 1)
                             self.errors.pop(key, None)
                         except FileNotFoundError as exc:
-                            self.errors[key] = time.monotonic()+60, f"Manca {exc.filename}."
+                            self.errors[key] = time.monotonic()+60, f"{tr('Manca ')}{exc.filename}."
                         except ValueError as exc:
                             self.errors[key] = time.monotonic()+15, str(exc)
                         except (OSError, subprocess.SubprocessError):
-                            self.errors[key] = time.monotonic()+15, "Sblocca e autorizza il dispositivo, poi riprova."
+                            self.errors[key] = time.monotonic()+15, tr("Sblocca e autorizza il dispositivo, poi riprova.")
                 if key in self.owned:
                     path, identity, name = self.owned[key]
                     entry = mounts().get(path)
@@ -231,10 +232,10 @@ class Phones:
             readable = tuple(sorted(p for p in roots if os.access(p, os.R_OK | os.X_OK) and p.is_dir()))
             for path in readable:
                 if roots[path] == "ios":
-                    model = self.volumes.get(path, "Dispositivo iOS")
+                    model = self.volumes.get(path, tr("Dispositivo iOS"))
                     self.volumes[path] = model + (" · Apple · iPadOS" if model.startswith("iPad") else " · Apple · iOS")
                 else:
-                    self.volumes.setdefault(path, "Dispositivo MTP")
+                    self.volumes.setdefault(path, tr("Dispositivo MTP"))
             if len(readable) < len(roots):
-                labels.append("Accesso negato a un volume.")
+                labels.append(tr("Accesso negato a un volume."))
             return readable, tuple(labels)

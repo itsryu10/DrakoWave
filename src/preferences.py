@@ -7,6 +7,9 @@ from PyQt6.QtWidgets import (QDialog, QScrollArea, QListWidgetItem, QVBoxLayout,
 import json
 from pathlib import Path
 import settings
+from help_text import HELP
+import language
+from language import tr
 from themes import THEMES, PRESETS, COLOR_LABELS, read_preset
 
 
@@ -138,6 +141,7 @@ class Preferences(QDialog):
         self.button("Scansiona e aggiorna Video", self.scan_video)
         self.form.addRow(QLabel("La scansione include le sottocartelle. I file restano sul disco."))
         self.page("Generali")
+        self.choice("Lingua", "language", {"Italiano": "it", "English": "en"}, False)
         self.check("Icona nell’area di notifica", "tray", True)
         self.check("Notifica il brano tramite l’icona", "notifications")
         self.controls["tray"].setEnabled(bool(getattr(win, "tray", None)))
@@ -156,8 +160,42 @@ class Preferences(QDialog):
         done = QPushButton("Fine")
         done.clicked.connect(self.accept)
         layout.addWidget(done)
+        self.tips = {widget: key for key, widget in self.controls.items()}
+        for key in ("skin", "fade", "saved", "folders", "video_folders"):
+            self.tips[getattr(self, key)] = key
+        for button in self.findChildren(QPushButton):
+            if button.text() in HELP:
+                self.tips[button] = button.text()
+        self.messages = []
+        for cls in (QLabel, QPushButton, QCheckBox):
+            for widget in self.findChildren(cls):
+                if widget.text() in language.EN:
+                    self.messages.append((widget.setText, widget.text()))
+        for key, box in self.controls.items():
+            if isinstance(box, QComboBox):
+                for i in range(box.count()):
+                    if key != "audio_device" or i == 0:
+                        self.messages.append((lambda text, b=box, j=i: b.setItemText(j, text), box.itemText(i)))
+        self.translate()
         self.sections.setCurrentRow(3)
         self.refresh()
+
+    def translate(self):
+        self.setWindowTitle(tr("DrakoWave · Impostazioni"))
+        english = language.current == "en"
+        for widget, key in self.tips.items():
+            widget.setToolTip(HELP[key][english])
+        for key, button in self.colors.items():
+            label = tr(COLOR_LABELS[key])
+            button.setToolTip(f"{label} · RGB / HEX. Preview this skin immediately." if english else
+                              f"{label} · RGB / HEX. Anteprima immediata sulla skin attiva.")
+        for setter, source in self.messages:
+            setter(tr(source))
+        for i in range(self.sections.count()):
+            item = self.sections.item(i)
+            item.setText(item.text().split("   ")[0] + "   " + tr(item.data(Qt.ItemDataRole.UserRole)))
+        for key in ("alang", "slang"):
+            self.controls[key].setPlaceholderText(tr("es. ita,eng"))
 
     def dependent(self, parent, child):
         source, target = self.controls[parent], self.controls[child]
@@ -225,8 +263,11 @@ class Preferences(QDialog):
                 else:
                     control.setText(self.data.get(key, ""))
                 control.blockSignals(False)
-                QMessageBox.warning(self, "Opzione non disponibile", str(exc))
+                QMessageBox.warning(self, tr("Opzione non disponibile"), str(exc))
                 return
+        if key == "language":
+            language.switch(self.w, value)
+            self.translate()
         if key == "scroll_titles":
             for label in (self.w.lt, self.w.bar.lt):
                 label.scroll = value
@@ -298,13 +339,13 @@ class Preferences(QDialog):
         dialog.deleteLater()
 
     def import_preset(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Importa combinazione…", "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Importa combinazione…"), "", "JSON (*.json)")
         if not path:
             return
         try:
             skin, options = read_preset(Path(path))
         except (ValueError, OSError):
-            QMessageBox.warning(self, "Combinazione", "File non valido o illeggibile.")
+            QMessageBox.warning(self, tr("Combinazione"), tr("File non valido o illeggibile."))
             return
         self.w.appearance[skin] = options
         self.change(skin)
@@ -313,12 +354,12 @@ class Preferences(QDialog):
         self.store()
 
     def export_preset(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Esporta combinazione…", "DrakoWave-skin.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Esporta combinazione…"), "DrakoWave-skin.json", "JSON (*.json)")
         if path:
             try:
                 Path(path).write_text(json.dumps(dict(skin=self.w.theme_mode, colors=self.options), indent=2))
             except OSError as error:
-                QMessageBox.warning(self, "Combinazione", str(error))
+                QMessageBox.warning(self, tr("Combinazione"), str(error))
 
     def reset(self):
         self.w.appearance.pop(self.w.theme_mode, None)
@@ -332,16 +373,16 @@ class Preferences(QDialog):
 
     def store(self):
         initial = self.saved.currentText() if self.rename.isEnabled() else ""
-        name, ok = QInputDialog.getText(self, "Combinazione", "Nome", text=initial)
+        name, ok = QInputDialog.getText(self, tr("Combinazione"), tr("Nome"), text=initial)
         name = name.strip()
         if not ok or not name:
             return
         presets = self.data.setdefault("presets", {})
         if name in PRESETS:
-            QMessageBox.warning(self, "Nome riservato", "Scegli un nome personale.")
+            QMessageBox.warning(self, tr("Nome riservato"), tr("Scegli un nome personale."))
             return
         if name in presets and name != initial:
-            if QMessageBox.question(self, "Sovrascrivi", name + "?") != QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, tr("Sovrascrivi"), name + "?") != QMessageBox.StandardButton.Yes:
                 return
         if name not in presets:
             self.saved.addItem(name, "personal")
@@ -351,13 +392,13 @@ class Preferences(QDialog):
 
     def rename_saved(self):
         old = self.saved.currentText()
-        name, ok = QInputDialog.getText(self, "Rinomina", "Nuovo nome", text=old)
+        name, ok = QInputDialog.getText(self, tr("Rinomina"), tr("Nuovo nome"), text=old)
         name = name.strip()
         if not ok or not name or old == name:
             return
         presets = self.data["presets"]
         if name in PRESETS or name in presets:
-            QMessageBox.warning(self, "Nome in uso", "Scegli un altro nome.")
+            QMessageBox.warning(self, tr("Nome in uso"), tr("Scegli un altro nome."))
             return
         presets[name] = presets.pop(old)
         self.saved.setItemText(self.saved.currentIndex(), name)
@@ -365,7 +406,7 @@ class Preferences(QDialog):
 
     def remove_saved(self):
         name = self.saved.currentText()
-        if QMessageBox.question(self, "Elimina combinazione", name + "?") == QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Elimina combinazione"), name + "?") == QMessageBox.StandardButton.Yes:
             del self.data["presets"][name]
             self.set("presets", self.data["presets"])
             self.saved.removeItem(self.saved.currentIndex())

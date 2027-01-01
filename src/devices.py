@@ -1,4 +1,5 @@
 """Read-only browsing of media on Linux phone mounts."""
+from language import tr
 from collections import Counter
 import os
 import subprocess
@@ -148,16 +149,16 @@ class Devices(QWidget):
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         self.kind = DeviceCombo()
-        self.kind.addItems(["Musica", "Video"])
+        self.kind.addItems([tr("Musica"), "Video"])
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Cerca sul dispositivo…")
+        self.search.setPlaceholderText(tr("Cerca sul dispositivo…"))
         self.list = QListWidget()
         self.list.setIconSize(QSize(90, 60))
-        self.refresh = QPushButton("Aggiorna")
+        self.refresh = QPushButton(tr("Aggiorna"))
         self.selector = DeviceCombo()
-        self.selector.setAccessibleName("Dispositivo USB")
+        self.selector.setAccessibleName(tr("Dispositivo USB"))
         self.selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.selector.addItem("Nessun dispositivo")
+        self.selector.addItem(tr("Nessun dispositivo"))
         self.selector.setEnabled(False)
         self.phone = QLabel()
         self.progress = QProgressBar()
@@ -235,7 +236,7 @@ class Devices(QWidget):
             try:
                 result = self.phones.poll(force)
             except (OSError, subprocess.SubprocessError):
-                result = (), ("Verifica USB e permessi, poi riprova.",)
+                result = (), (tr("Verifica USB e permessi, poi riprova."),)
             try:
                 self.detected.emit(result)
             except RuntimeError:
@@ -261,10 +262,10 @@ class Devices(QWidget):
         self.selector.blockSignals(True)
         self.selector.clear()
         for index, root in enumerate(roots, 1):
-            title = self.phones.volumes.get(root, "Dispositivo USB")
+            title = self.phones.volumes.get(root, tr("Dispositivo USB"))
             self.selector.addItem(f"{index} · {title}" if len(roots) > 1 else title, root)
         if not roots:
-            self.selector.addItem("USB · " + (names[-1] if names and not names[-1].endswith(".") else "Nessun dispositivo accessibile"))
+            self.selector.addItem("USB · " + (names[-1] if names and not names[-1].endswith(".") else tr("Nessun dispositivo accessibile")))
         self.selector.setEnabled(bool(roots))
         self.selector.setCurrentIndex(roots.index(previous) if previous in roots else 0)
         self.selector.blockSignals(False)
@@ -282,13 +283,13 @@ class Devices(QWidget):
         self.progress.setVisible(self.scanning)
         names = self.snapshot[1]
         if root is None:
-            hint = " · ".join(n for n in names if n.endswith(".")) or "Collega uno smartphone via USB."
-            self.status.setText(hint + " Android: seleziona Trasferimento file. iOS: tocca Autorizza.")
+            hint = " · ".join(n for n in names if n.endswith(".")) or tr("Collega uno smartphone via USB.")
+            self.status.setText(hint + tr(" Android: seleziona Trasferimento file. iOS: tocca Autorizza."))
             return
         extra = " · ".join(n for n in names if n.endswith("."))
-        self.status.setText("USB collegato  ·  Accesso autorizzato  ·  Sola lettura" +
+        self.status.setText(tr("USB collegato  ·  Accesso autorizzato  ·  Sola lettura") +
                             ("\n" + extra if extra else ""))
-        self.summary.setText("Scansione in corso…")
+        self.summary.setText(tr("Scansione in corso…"))
 
         def run():
             try:
@@ -327,7 +328,7 @@ class Devices(QWidget):
             item.setIcon(QIcon(pix))
         self.list.addItem(item)
         if self.scanning and self.list.count() % 20 == 0:
-            self.summary.setText(f"Scansione in corso… {self.list.count()} file")
+            self.summary.setText(f"{tr('Scansione in corso… ')}{self.list.count()} file")
         self.match(item)
 
     def match(self, item):
@@ -340,11 +341,11 @@ class Devices(QWidget):
             return
         video = self.kind.currentIndex()
         n = self.totals[video]
-        text = f"{n} file riproducibili" if n else (
-            "Nessun video riproducibile trovato." if video else
-            "Nessun brano riproducibile trovato. I contenuti protetti da DRM non sono supportati.")
-        for key, label in (("protected", "protetti"), ("unsupported", "non riconosciuti"),
-                           ("access", "non accessibili")):
+        text = f"{n}{tr(' file riproducibili')}" if n else (
+            tr("Nessun video riproducibile trovato.") if video else
+            tr("Nessun brano riproducibile trovato. I contenuti protetti da DRM non sono supportati."))
+        for key, label in (("protected", tr("protetti")), ("unsupported", tr("non riconosciuti")),
+                           ("access", tr("non accessibili"))):
             if self.stats[key]:
                 text += f"  ·  {self.stats[key]} {label}"
         self.summary.setText(text)

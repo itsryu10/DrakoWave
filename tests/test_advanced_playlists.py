@@ -1,3 +1,4 @@
+from language import tr
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,7 +36,7 @@ class AdvancedTests(unittest.TestCase):
             self.app.processEvents()
             self.assertEqual(device.list.count(), 0)
             self.assertFalse(device.scanning)
-            self.assertIn("Nessun brano", device.summary.text())
+            self.assertIn(tr("Nessun brano riproducibile trovato. I contenuti protetti da DRM non sono supportati."), device.summary.text())
             self.assertEqual(device.selector.currentData(), second)
             self.assertEqual({call.args[0] for call in scan.call_args_list}, {(first,), (second,)})
 
@@ -301,12 +302,12 @@ class AdvancedTests(unittest.TestCase):
         self.assertEqual(w.playlist, self.paths)
         menu = player.QMenu(p)
         p.populate(menu)
-        copy = next(a.menu() for a in menu.actions() if a.text() == "Copia in playlist")
+        copy = next(a.menu() for a in menu.actions() if a.text() == tr("Copia in playlist"))
         next(a for a in copy.actions() if a.text() == "Altra").trigger()
         entry = self.restored().entries[other]
         self.assertEqual(entry["items"], [self.paths[0]] * 2)
         self.assertEqual(len(set(entry["ids"])), 2)
-        move = next(a.menu() for a in menu.actions() if a.text() == "Sposta in playlist")
+        move = next(a.menu() for a in menu.actions() if a.text() == tr("Sposta in playlist"))
         queue = w.queue.items
         move.actions()[0].trigger()
         restored = self.restored()

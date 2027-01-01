@@ -1,4 +1,5 @@
 """Dedicated controls around the single persistent libmpv output."""
+from language import tr
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QShortcut, QKeySequence, QColor
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
@@ -113,21 +114,21 @@ class VideoWindow(QWidget):
         layout.setSpacing(6)
         self.seek = QSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 1000)
-        self.seek.setAccessibleName("Posizione")
+        self.seek.setAccessibleName(tr("Posizione"))
         self.seek.sliderReleased.connect(lambda: win._seek_to_val(self.seek.value()))
         layout.addWidget(self.seek)
         self.transport = QHBoxLayout()
         self.tracks = QHBoxLayout()
         layout.addLayout(self.transport)
         layout.addLayout(self.tracks)
-        self.play = win._button("▶", "Play / Pausa", win.toggle)
+        self.play = win._button("▶", tr("Play / Pausa"), win.toggle)
         self.play.setObjectName("play")
         self.time = QLabel()
         self.audio, self.subs, self.chapters = QComboBox(), QComboBox(), QComboBox()
         self.boxes = (self.audio, self.subs, self.chapters)
-        self.chapters.setToolTip("Capitoli")
+        self.chapters.setToolTip(tr("Capitoli"))
         self.chapters.activated.connect(lambda i: setattr(win.p, "chapter", i))
-        for box, prop, name in ((self.audio, "aid", "Audio"), (self.subs, "sid", "Sottotitoli")):
+        for box, prop, name in ((self.audio, "aid", "Audio"), (self.subs, "sid", tr("Sottotitoli"))):
             box.setAccessibleName(name)
             box.setToolTip(name)
             box.activated.connect(lambda _, b=box, p=prop: self.select(b, p))
@@ -142,9 +143,9 @@ class VideoWindow(QWidget):
         self.volume.setMaximumWidth(110)
         self.volume.valueChanged.connect(win.vs.setValue)
         win.vs.valueChanged.connect(self.volume.setValue)
-        self.buttons = (self.play, win._button("ⓘ", "Diagnostica", win.diagnostics.show),
-                        win._button("⛶", "Schermo intero (F)", self.full),
-                        win._button("×", "Chiudi video", self.close))
+        self.buttons = (self.play, win._button("ⓘ", tr("Diagnostica"), win.diagnostics.show),
+                        win._button("⛶", tr("Schermo intero (F)"), self.full),
+                        win._button("×", tr("Chiudi video"), self.close))
         for button in self.buttons:
             button.setFixedSize(34, 34)
         for widget in (self.play, self.time, QLabel("Vol"), self.volume, *self.buttons[1:]):
@@ -303,7 +304,7 @@ class VideoWindow(QWidget):
         self.win.p.loop_file = "no"
         for box, kind in ((self.audio, "audio"), (self.subs, "sub")):
             box.clear()
-            box.addItem("Audio automatico" if kind == "audio" else "Senza sottotitoli",
+            box.addItem(tr("Audio automatico") if kind == "audio" else tr("Senza sottotitoli"),
                         "auto" if kind == "audio" else "no")
             for t in tracks:
                 if t["type"] == kind:
@@ -312,7 +313,7 @@ class VideoWindow(QWidget):
                         box.setCurrentIndex(box.count()-1)
         self.chapters.clear()
         for i, chapter in enumerate(self.win.p.chapter_list or []):
-            self.chapters.addItem(chapter.get("title") or f"Capitolo {i+1}")
+            self.chapters.addItem(chapter.get("title") or f"{tr('Capitolo ')}{i+1}")
         self.chapters.setVisible(self.chapters.count() > 0)
         self.setWindowTitle("DrakoWave · " + self.win.lt.text())
         if self.isFullScreen():

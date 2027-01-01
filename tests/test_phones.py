@@ -1,3 +1,4 @@
+from language import tr
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -111,7 +112,7 @@ class PhoneTests(unittest.TestCase):
 
     def test_apple_unknown_is_generic(self):
         self.command.side_effect = ["id", "ok", "iPhone99,7"]
-        self.assertEqual(ios_device()[1], "Dispositivo iOS")
+        self.assertEqual(ios_device()[1], tr("Dispositivo iOS"))
 
     def test_two_iphones(self):
         self.devices.clear()
