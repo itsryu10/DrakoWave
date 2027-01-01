@@ -5,8 +5,17 @@ import subprocess
 import sys
 import tempfile
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QObject, QEvent
 from PyQt6.QtTest import QTest
+
+
+class IdleInput(QObject):
+    """Keep live desktop pointer activity out of the synthetic idle interval."""
+    def eventFilter(self, obj, event):
+        return event.spontaneous() and event.type() in (
+            QEvent.Type.MouseMove, QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseButtonRelease,
+            QEvent.Type.Wheel)
 
 
 def check(root):
@@ -34,7 +43,7 @@ def check(root):
         w.navigation.catalogs["Video"].scan(True)
         w._append_tracks([str(video)])
         QTest.qWait(1700)
-        print(app.platformName(), w.p.current_vo, w.p.hwdec_current, w._mpris_ok, bool(w.tray))
+        print(app.platformName(), w.p.current_vo, w.p.hwdec_current, w.vw.gl_renderer, w._mpris_ok, bool(w.tray))
         assert w.video.isVisible() and w.p.current_vo == "libmpv"
         assert w.video.audio.count() == 3 and w.video.subs.count() == 2
         assert w.video.chapters.count() == 2
@@ -73,7 +82,12 @@ def check(root):
         window.reveal()
         before = w.p.time_pos
         dropped = w.p.frame_drop_count
-        QTest.qWait(3500)
+        idle = IdleInput()
+        app.installEventFilter(idle)
+        try:
+            QTest.qWait(3500)
+        finally:
+            app.removeEventFilter(idle)
         print("Fade playback", before, w.p.time_pos, "frame drops", dropped, w.p.frame_drop_count)
         assert w.p.time_pos > before + 2.8
         assert window.controls.isHidden()

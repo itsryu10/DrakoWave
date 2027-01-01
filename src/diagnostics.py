@@ -12,14 +12,14 @@ def hdr(stream):
     modes = []
     for entry in side:
         if "dv_profile" in entry:
-            modes.append(f'{tr('Dolby Vision profilo ')}{entry["dv_profile"]}{tr(' · compatibilità BL ')}{entry.get("dv_bl_signal_compatibility_id", "n/d")}')
+            modes.append(f'{tr('Dolby Vision profilo ')}{entry["dv_profile"]}{tr(' · compatibilità BL ')}{entry.get("dv_bl_signal_compatibility_id", tr("n/d"))}')
     if any("2094-40" in label or "HDR10+" in label for label in labels):
         modes.append("HDR10+")
     if transfer == "smpte2084":
         modes.append("PQ" + (tr(" · metadati statici HDR10") if any("Mastering display" in label for label in labels) else ""))
     elif transfer == "arib-std-b67":
         modes.append("HLG")
-    return " / ".join(modes) or transfer or "n/d"
+    return " / ".join(modes) or transfer or tr("n/d")
 
 
 def describe(p, info, renderer=None):
@@ -30,7 +30,7 @@ def describe(p, info, renderer=None):
             return None
 
     def show(*values):
-        return " · ".join("n/d" if x is None else f"{x:.4f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x) for x in values)
+        return " · ".join(tr("n/d") if x is None else f"{x:.4f}".rstrip("0").rstrip(".") if isinstance(x, float) else str(x) for x in values)
 
     def params(name):
         data = get(name)
@@ -48,7 +48,7 @@ def describe(p, info, renderer=None):
         hw = get("hwdec_current")
         transfer = v.get("gamma")
         destination = target.get("gamma")
-        mode = "n/d"
+        mode = tr("n/d")
         if transfer and destination:
             mode = f"{transfer} → {destination}"
             if transfer in ("pq", "hlg") and destination in ("bt.1886", "srgb", "gamma2.2"):
@@ -69,7 +69,7 @@ def describe(p, info, renderer=None):
                   tr("Scarto A/V (s)   ") + show(get("avsync"))]
     if a or audio:
         src, dst = a.get("samplerate"), out.get("samplerate")
-        rate = "n/d" if not src or not dst else (tr("sì") if src != dst else tr("stessa frequenza"))
+        rate = tr("n/d") if not src or not dst else (tr("sì") if src != dst else tr("stessa frequenza"))
         tracks = get("track_list") or []
         selected = next((t for t in tracks if t.get("type") == "audio" and t.get("selected")), {})
         first = selected.get("ff-index") == audio.get("index")
@@ -99,7 +99,7 @@ class Diagnostics(QDialog):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.ready.connect(self.receive)
-        self.desktop = None, "n/d"
+        self.desktop = None, tr("n/d")
         self.endpoint = ""
         self.polling = False
         self.endpoint_ready.connect(self.update_endpoint)
@@ -157,7 +157,7 @@ class Diagnostics(QDialog):
         text = describe(w.p, self.info, getattr(w.vw, "gl_renderer", None)) + tr("\nSink audio   ") + self.endpoint
         if w._playing_video:
             screen = w.video.screen()
-            hdr_state = self.desktop[1] if self.desktop[0] == screen.name() else "n/d"
+            hdr_state = self.desktop[1] if self.desktop[0] == screen.name() else tr("n/d")
             text += f"\nDisplay   {screen.name()} · {screen.refreshRate():.2f} Hz · HDR KDE {hdr_state}{tr(' · superficie video SDR')}"
         if self.body.toPlainText() != text:
             scroll = self.body.verticalScrollBar()

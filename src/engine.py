@@ -1,4 +1,5 @@
 """libmpv event handling and resume lifecycle for the Qt player."""
+from language import tr
 import locale
 import math
 from pathlib import Path
@@ -80,7 +81,7 @@ class PlaybackMixin:
                 if available:
                     self.p.audio_spdif = self.prefs.get("audio_spdif", "")
         except Exception as exc:
-            print(f"MPV: uscita audio: {exc}", file=sys.stderr)
+            print(tr("MPV: uscita audio: ") + str(exc), file=sys.stderr)
 
     @staticmethod
     def _stamp(path):
@@ -136,7 +137,7 @@ class PlaybackMixin:
                 self.library.resume = None
                 self._autosave()
         except Exception as exc:
-            print(f"MPV: ripristino posizione non riuscito: {exc}", file=sys.stderr)
+            print(tr("MPV: ripristino posizione non riuscito: ") + str(exc), file=sys.stderr)
         self._restored_idle = not self._resume_play
         self.p.pause = not self._resume_play
         self.bplay.setText("⏸" if self._resume_play else "▶")

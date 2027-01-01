@@ -1,6 +1,6 @@
 """DrakoWave preferences. Changes are applied to the live player."""
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QIcon, QPixmap, QPainter
 from PyQt6.QtWidgets import (QDialog, QScrollArea, QListWidgetItem, QVBoxLayout, QStackedWidget, QHBoxLayout, QListWidget, QFormLayout, QWidget,
     QPushButton, QCheckBox, QComboBox, QSlider, QLabel, QColorDialog, QInputDialog,
     QFileDialog, QLineEdit, QMessageBox, QSpinBox)
@@ -35,7 +35,9 @@ class Preferences(QDialog):
         layout.addLayout(body)
         self.tabs = QStackedWidget()
         self.sections = QListWidget()
-        self.sections.setFixedWidth(212)
+        self.sections.setFixedWidth(216)
+        self.sections.setSpacing(3)
+        self.sections.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.sections.currentRowChanged.connect(self.tabs.setCurrentIndex)
         body.addWidget(self.sections)
         body.addWidget(self.tabs, 1)
@@ -63,7 +65,7 @@ class Preferences(QDialog):
                     "HDMI · Dolby e DTS HD": "ac3,eac3,truehd,dts,dts-hd"})
         self.form.addRow(QLabel("Solo con ricevitore compatibile. Può escludere volume ed effetti."))
         self.page("Video")
-        self.choice("Accelerazione hardware", "hwdec", {"Automatica": "auto-safe", "VA-API con copia": "vaapi-copy", "NVDEC": "nvdec", "NVDEC (copy)": "nvdec-copy", "Disattivata": "no"})
+        self.choice("Accelerazione hardware", "hwdec", {"Automatica": "auto-safe", "VA-API con copia": "vaapi-copy", "NVDEC": "nvdec", "NVDEC con copia": "nvdec-copy", "Disattivata": "no"})
         self.choice("Curva di uscita", "target_trc", {"Automatica": "auto", "SDR · BT.1886": "bt.1886"})
         self.choice("Tone mapping", "tone_mapping", {"Automatico": "auto", "BT.2390": "bt.2390", "Reinhard": "reinhard"})
         self.choice("Sincronizzazione", "video_sync", {"Audio": "audio", "Schermo · salta fotogrammi": "display-vdrop"})
@@ -149,7 +151,7 @@ class Preferences(QDialog):
         self.form.addRow(QLabel("Ctrl+I   Diagnostica\nCtrl+L   Lista     Ctrl+F   Cerca     Ctrl+,   Impostazioni\n"
                                 "Invio   Riproduci     Canc   Rimuovi\nVideo     F   Schermo intero     Spazio   Play / pausa"))
         self.page("Aggiornamenti")
-        self.form.addRow("Versione installata", QLabel("v0.2.3-beta RC1"))
+        self.form.addRow("Versione installata", QLabel("v0.2.3 RC2"))
         self.button("Controlla aggiornamenti", self.check_updates)
         self.check("Controlla aggiornamenti all’avvio", "startup_check")
         self.choice("Canale", "beta_channel", {"Stable": False, "Beta": True}, False)
@@ -159,7 +161,12 @@ class Preferences(QDialog):
         self.button("Informazioni", win.navigation.home.about)
         done = QPushButton("Fine")
         done.clicked.connect(self.accept)
-        layout.addWidget(done)
+        footer = QHBoxLayout()
+        footer.addStretch()
+        done.setObjectName("done")
+        done.setMinimumWidth(116)
+        footer.addWidget(done)
+        layout.addLayout(footer)
         self.tips = {widget: key for key, widget in self.controls.items()}
         for key in ("skin", "fade", "saved", "folders", "video_folders"):
             self.tips[getattr(self, key)] = key
@@ -219,7 +226,9 @@ class Preferences(QDialog):
         self.form = QFormLayout(page)
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.form.setContentsMargins(20, 16, 20, 20)
-        self.form.setSpacing(14)
+        self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.form.setHorizontalSpacing(24)
+        self.form.setVerticalSpacing(12)
         heading = QLabel(name)
         heading.setStyleSheet("font-size:20px;font-weight:bold;padding-bottom:8px")
         self.form.addRow(heading)
@@ -294,13 +303,35 @@ class Preferences(QDialog):
         self.fade.setValue(255-shell.alpha())
         self.fade.blockSignals(False)
         self.percent.setText(f"{100*self.fade.value()/255:.1f} %")
-        self.setStyleSheet(f"QWidget{{background:{shell.name()};color:{w._rgba(255)}}}"
-                           "QPushButton,QComboBox,QLineEdit,QSpinBox,QListWidget::item{padding:9px;border-radius:6px;"
-                           f"border:1px solid {w._rgba(80)}}}"
-                           f"QListWidget::item:selected,QPushButton:hover{{background:{w.th[5]};color:{w.th[6]}}}")
+        self.setStyleSheet(f"""
+            QWidget {{background:{shell.name()}; color:{w._rgba(255)}; font-size:13px}}
+            QListWidget {{background:{w._rgba(10)};border:none;border-radius:12px;padding:5px}}
+            QListWidget::item {{border:none;padding:12px 8px;border-radius:8px}}
+            QListWidget::item:hover,QPushButton:hover {{background:{w._rgba(42)}}}
+            QPushButton,QComboBox,QLineEdit,QSpinBox {{
+                background:{w._rgba(17)};padding:9px 12px;border-radius:8px;border:1px solid {w._rgba(42)}
+            }}
+            QCheckBox {{spacing:9px;padding:5px 0}}
+            QPushButton:disabled,QCheckBox:disabled {{color:{w._rgba(115)}}}
+            QListWidget::item:selected,QPushButton#done {{
+                background:{w.th[5]};color:{w.th[6]};font-weight:bold
+            }}
+            QScrollBar:vertical {{width:8px;background:transparent}}
+            QScrollBar::handle:vertical {{background:{w._rgba(75)};border-radius:4px;min-height:32px}}
+            QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {{height:0}}
+        """)
         for key, b in self.colors.items():
-            b.setText(w.colors[key] + "   ·   RGB / HEX")
-            b.setStyleSheet(f"border-left:28px solid {w.colors[key]}")
+            b.setText(w.colors[key] + "      RGB / HEX")
+            swatch = QPixmap(32, 32)
+            swatch.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(swatch)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QColor(*w.th[3], 130))
+            painter.setBrush(QColor(w.colors[key]))
+            painter.drawRoundedRect(1, 1, 30, 30, 8, 8)
+            painter.end()
+            b.setIcon(QIcon(swatch))
+            b.setStyleSheet("text-align:left")
 
     def change(self, key):
         self.w.remember_extent()

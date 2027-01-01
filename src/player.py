@@ -495,7 +495,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def _style_toggle(self, button, bar_button, active):
         rgb = self._rgba
         bar_button.setToolTip(button.toolTip())
-        colors = self.th[5:] if active else (rgb(28), rgb(255))
+        colors = self.th[5:] if active else (rgb(28), self.colors["icons"])
         style = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;%s}QPushButton:hover{background:%s;}"
         button.setStyleSheet(style % (*colors, 19, 14, "font-weight:bold;", rgb(60)))
         bar_button.setStyleSheet(style % (*colors, 16, 13, "", rgb(60)))
@@ -744,7 +744,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             result = self.p.command("loadfile", path.encode(mpv.fs_enc), "replace", *([-1, options] if options else []))
             entry_id = result.get("playlist_entry_id") if isinstance(result, dict) else None
             if type(entry_id) is not int or entry_id <= 0:
-                raise ValueError("playlist_entry_id mancante o non valido")
+                raise ValueError(tr("playlist_entry_id mancante o non valido"))
             self._active_entry_id = entry_id
             self._loading = True
             if not paused and self._resume_target is None and not self._start_after_show:

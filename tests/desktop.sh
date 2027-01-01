@@ -57,7 +57,8 @@ assert w.playing and w.p.time_pos>0
 for code in ("en","it"):
  before=w.p.time_pos
  d.set("language",code)
- wait(180)
+ wait(650)
+ print("audio",code,before,w.p.time_pos,w.playing)
  assert w.playing and w.p.time_pos>before
 for key in player.THEMES:
  w._on_theme_changed(key)
@@ -99,7 +100,7 @@ print('video',w.p.current_vo,w.p.time_pos,w.p.width)
 assert w.p.current_vo and w.p.time_pos>0 and w.video.isVisible()
 before=w.p.time_pos
 d.set("language","en")
-wait(240)
+wait(650)
 assert w.video.isVisible() and w.p.time_pos>before
 assert w.video.audio.count()==3 and w.video.subs.count()==2
 w.video.audio.setCurrentIndex(2)

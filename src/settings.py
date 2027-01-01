@@ -1,4 +1,5 @@
 """Preferences shared by all views."""
+from language import tr
 import json
 import logging
 from tempfile import NamedTemporaryFile
@@ -15,7 +16,7 @@ def read(path):
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as error:
-        logging.warning("Impostazioni non leggibili: %s", error)
+        logging.warning(tr("Impostazioni non leggibili: %s"), error)
     return {}
 
 
@@ -46,4 +47,4 @@ def update(path, changes):
             json.dump(data, out, indent=2)
         Path(out.name).replace(path)
     except OSError as error:
-        logging.warning("Salvataggio impostazioni fallito: %s", error)
+        logging.warning(tr("Salvataggio impostazioni fallito: %s"), error)

@@ -160,6 +160,7 @@ class VideoWindow(QWidget):
         self.transport.insertStretch(2, 1)
         self.wide = False
         self.idle = QTimer(self, singleShot=True, interval=3000)
+        self.idle.setTimerType(Qt.TimerType.PreciseTimer)
         self.idle.timeout.connect(self.conceal)
         self.effect = QGraphicsOpacityEffect(self.controls)
         self.controls.setGraphicsEffect(self.effect)
@@ -242,7 +243,7 @@ class VideoWindow(QWidget):
                 selection-background-color:{accent};selection-color:{on};border:1px solid {accent}}}
         """)
         for slider in (self.seek, self.volume):
-            slider.setStyleSheet(w.sl.styleSheet())
+            slider.setStyleSheet((w.sl if slider is self.seek else w.vs).styleSheet())
         self.place_controls()
 
     def interacting(self):
@@ -320,7 +321,7 @@ class VideoWindow(QWidget):
                         box.setCurrentIndex(box.count()-1)
         self.chapters.clear()
         for i, chapter in enumerate(self.win.p.chapter_list or []):
-            self.chapters.addItem(chapter.get("title") or f"{tr('Capitolo ')}{i+1}")
+            self.chapters.addItem(chapter.get("title") or tr("Capitolo ") + str(i+1), not chapter.get("title"))
         self.chapters.setVisible(self.chapters.count() > 0)
         self.setWindowTitle("DrakoWave · " + self.win.lt.text())
         if self.isFullScreen():

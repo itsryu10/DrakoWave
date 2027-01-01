@@ -414,7 +414,7 @@ class RenderingTests(unittest.TestCase):
 
     def test_technical_metadata_labels(self):
         from diagnostics import hdr
-        self.assertEqual(hdr({}), "n/d")
+        self.assertEqual(hdr({}), tr("n/d"))
         self.assertEqual(hdr({"color_transfer": "arib-std-b67"}), "HLG")
         source = {"color_transfer": "smpte2084", "side_data_list": [
             {"dv_profile": 8, "dv_bl_signal_compatibility_id": 1},
@@ -528,3 +528,37 @@ class RenderingTests(unittest.TestCase):
                 if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and isinstance(node.args[0], ast.Constant):
                     self.assertTrue(language.EN.get(node.args[0].value), (path, node.lineno))
         self.assertTrue(all(source.strip() and text.strip() for source, text in language.EN.items()))
+
+    def test_locale_and_saved_override(self):
+        import language
+        from PyQt6.QtCore import QLocale
+        from preferences import Preferences
+        with patch.object(QLocale, "system", return_value=QLocale("fr_FR")):
+            self.assertEqual(language.select(), "en")
+        with patch.object(QLocale, "system", return_value=QLocale("it_IT")):
+            self.assertEqual(language.select(), "it")
+            d = Preferences(self.win, player.SETTINGS_PATH)
+            d.set("language", "en")
+            restored = player.MediaPlayer()
+            self.addCleanup(restored.close)
+            self.assertEqual(restored.prefs["language"], "en")
+            self.assertEqual(restored.bp.toolTip(), "Previous")
+
+    def test_settings_strings_and_preserved_names(self):
+        from preferences import Preferences
+        from PyQt6.QtWidgets import QCheckBox, QPushButton
+        import language
+        w = self.win
+        w.prefs.update(presets={"Lingua": ["barra", {}]}, folders=["Impostazioni"])
+        d = Preferences(w, player.SETTINGS_PATH)
+        for code in ("en", "it", "en"):
+            d.set("language", code)
+            self.assertEqual(d.sections.count(), 9)
+            self.assertEqual(d.folders.currentText(), "Impostazioni")
+            self.assertGreaterEqual(d.saved.findText("Lingua"), 0)
+            for cls in (QCheckBox, QPushButton, player.QLabel):
+                for widget in d.findChildren(cls):
+                    if code == "en":
+                        self.assertNotIn(widget.text(), language.EN)
+                    if cls != player.QLabel and widget.text():
+                        self.assertTrue(widget.toolTip(), widget.text())
