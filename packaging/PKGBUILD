@@ -1,30 +1,36 @@
-# Internal build. Run packaging/build-arch.sh from the repository root.
+# Run packaging/build-arch.sh from the source root to prepare the archive.
 pkgname=drakowave
-pkgver=0.2.2beta.rc1
+pkgver=0.2.3beta.rc1
 pkgrel=1
-pkgdesc='DrakoWave local media player (development build)'
+pkgdesc='A modern and customizable audio and video player for Linux'
 arch=(any)
 url=https://github.com/itsryu10/DrakoWave
 license=('GPL-3.0-only')
-depends=(ffmpeg python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base openssl)
-optdepends=('usbmuxd: iOS USB' 'libimobiledevice: iOS pairing' 'ifuse: iOS mounts' 'mtpfs: Android mounts' 'qt6-wayland: Wayland session support')
+depends=(bash ffmpeg python python-pyqt6 python-mpv python-mutagen python-pillow mpv qt6-base openssl)
+optdepends=('usbmuxd: iOS USB' 'libimobiledevice: iOS pairing' 'ifuse: iOS mounts'
+            'mtpfs: Android mounts' 'gvfs-mtp: desktop Android access'
+            'libpulse: PulseAudio diagnostics' 'pipewire: PipeWire diagnostics'
+            'libkscreen: KDE display diagnostics')
 source=(drakowave.tar.gz)
 sha256sums=('SOURCE_HASH')
 
 check() {
     cd "$srcdir/drakowave"
-    HOME="$srcdir" QT_QPA_PLATFORM=offscreen DBUS_SESSION_BUS_ADDRESS=disabled: python -m unittest discover
+    PYTHONPATH=src QT_QPA_PLATFORM=offscreen DBUS_SESSION_BUS_ADDRESS=disabled: python -m unittest discover -s tests
 }
 
 package() {
     cd "$srcdir/drakowave"
-    install -Dm644 -t "$pkgdir/usr/share/drakowave" *.py phone-models.json icon.png
-    rm "$pkgdir"/usr/share/drakowave/test_*.py
+    local data="$pkgdir/usr/share/drakowave" n
+    install -Dm644 -t "$data/src" src/*.py
+    install -Dm644 -t "$data/resources" resources/phone-models.json
     for n in 16 24 32 48 64 128 256 512; do
-        install -Dm644 "icons/$n.png" "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/drakowave.png"
-        install -Dm644 "icons/$n.png" "$pkgdir/usr/share/drakowave/icons/$n.png"
+        install -Dm644 "assets/icons/$n.png" "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/drakowave.png"
+        install -d "$data/assets/icons"
+        ln -s "../../../icons/hicolor/${n}x${n}/apps/drakowave.png" "$data/assets/icons/$n.png"
     done
-    install -Dm644 drakowave.desktop "$pkgdir/usr/share/applications/drakowave.desktop"
-    install -Dm644 -t "$pkgdir/usr/share/licenses/drakowave" LICENSE THIRD_PARTY.md
+    install -Dm644 -t "$pkgdir/usr/share/applications" packaging/drakowave.desktop
+    install -Dm644 -t "$pkgdir/usr/share/metainfo" packaging/*.metainfo.xml
+    install -Dm644 -t "$pkgdir/usr/share/licenses/drakowave" LICENSE docs/THIRD_PARTY.md
     install -Dm755 packaging/drakowave.sh "$pkgdir/usr/bin/drakowave"
 }

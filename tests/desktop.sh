@@ -1,5 +1,6 @@
 #!/bin/bash
 set -eu
+export PYTHONPATH="$PWD/src"
 sandbox=$(mktemp -d)
 export HOME="$sandbox"
 trap 'rm -rf -- "$sandbox"' EXIT
@@ -7,7 +8,7 @@ export XDG_CONFIG_HOME=$HOME/config XDG_DATA_HOME=$HOME/data XDG_CACHE_HOME=$HOM
 printf '1\n00:00:00,000 --> 00:00:08,000\nDracoWave\n' > "$HOME/sub.srt"
 ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i anullsrc -i "$HOME/sub.srt" -map 0:v -map 1:a -map 1:a -map 2:s -t 25 "$HOME/test.mkv"
 ffmpeg -v error -f lavfi -i anullsrc -t 60 "$HOME/test.wav"
-ffmpeg -v error -i "$HOME/test.wav" -i icon.png -map 0:a -map 1:v -c:a aac -c:v png -disposition:v attached_pic "$HOME/art.mp4"
+ffmpeg -v error -i "$HOME/test.wav" -i assets/icons/512.png -map 0:a -map 1:v -c:a aac -c:v png -disposition:v attached_pic "$HOME/art.mp4"
 # Only the player and test client need this bus. Do not autostart KDE services.
 cat > "$sandbox/bus.conf" <<'XML'
 <busconfig>
@@ -22,7 +23,7 @@ cat > "$sandbox/bus.conf" <<'XML'
 </busconfig>
 XML
 for backend in wayland xcb; do
-QT_QPA_PLATFORM=$backend timeout 45 dbus-run-session --config-file="$sandbox/bus.conf" -- .venv/bin/python -u - <<'PY'
+QT_QPA_PLATFORM=$backend timeout 45 dbus-run-session --config-file="$sandbox/bus.conf" -- python -u - <<'PY'
 import player,os,subprocess
 from pathlib import Path
 from PyQt6.QtTest import QTest

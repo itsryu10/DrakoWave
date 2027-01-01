@@ -16,7 +16,7 @@ TYPES = {"fuse.ifuse": "ios", "fuse.mtpfs": "mtp", "fuse.jmtpfs": "mtp",
          "fuse.go-mtpfs": "mtp"}
 
 
-MODELS = json.loads(Path(__file__).with_name("phone-models.json").read_text())
+MODELS = json.loads((Path(__file__).resolve().parent.parent / "resources/phone-models.json").read_text())
 
 
 def android_model(vendor, product):

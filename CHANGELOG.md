@@ -1,16 +1,22 @@
 # Changelog
 
+## v0.2.3-beta RC1
+
+- Ship a native Pacman package with system dependencies, desktop integration and optional phone tools. Retire the per-user installer and experimental AppImage scripts.
+- Separate source, assets, resources, tests, packaging and documentation. Share the installed icon set and update resource paths.
+- Refresh the homepage, screenshots, release links, migration and build guides. See [release notes](docs/releases/RELEASE-v0.2.3-beta-rc1.md).
+
 ## v0.2.2-beta RC1
 
 - Keep artwork, metadata, transport and volume separate on resize. Add layout regression coverage across all skins.
 - Include offline phone names, separate volume browsing, access diagnostics and opt-in dependency installation.
-- Verify MPRIS artwork on an isolated bus. See [release notes](RELEASE-v0.2.2-beta-rc1.md).
+- Verify MPRIS artwork on an isolated bus. See [release notes](docs/releases/RELEASE-v0.2.2-beta-rc1.md).
 
 ## v0.2.1-beta RC1
 
 - Prevent opaque native siblings during video initialization and style menu popups.
 - Add USB detection, pairing, read-only mounting, retry and owned-volume cleanup.
-- Add desktop and simulated phone regression tests. See [release notes](RELEASE-v0.2.1-beta-rc1.md).
+- Add desktop and simulated phone regression tests. See [release notes](docs/releases/RELEASE-v0.2.1-beta-rc1.md).
 
 ## v0.2.0-beta RC1
 

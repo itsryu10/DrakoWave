@@ -1,31 +1,26 @@
-# Internal Arch and CachyOS tests
+# Building and testing
 
-From a clean checkout with base-devel and the PKGBUILD dependencies installed,
-run `bash packaging/build-arch.sh`. The output directory contains the HEAD source
-archive, generated PKGBUILD, package and SHA256SUMS. Check with
-`sha256sum -c SHA256SUMS`. Do not distribute pending the THIRD_PARTY.md review.
+From a clean source checkout or extracted GitHub source archive on Arch Linux,
+install base-devel and the dependencies in [PKGBUILD](PKGBUILD). The pinned
+requirements file records Python versions for development. Use distribution
+packages for the release build.
 
-In a disposable Arch system, use `sudo pacman -U ./drakowave-*.pkg.tar.zst`
-with a single package in the directory. Use the same command with the next
-package for upgrades and the saved previous package for downgrades.
-Remove with `sudo pacman -R drakowave`. The package does not own user data.
-Close the player and back up ~/.config/beatframe before changing versions.
-Restore the matching profile before reopening after a downgrade.
-This package is separate from the per-user desktop installation.
+```bash
+python src/player.py
+PYTHONPATH=src QT_QPA_PLATFORM=offscreen DBUS_SESSION_BUS_ADDRESS=disabled: HOME="$(mktemp -d)" python -m unittest discover -s tests
+bash packaging/build-arch.sh
+```
 
-## Update prototype
+The script stages selected sources in a temporary directory, fills in the
+archive hash in a working PKGBUILD, runs makepkg as your regular user,
+runs tests and checks the package digest. Find the public copy in
+`build/DrakoWave.pkg.tar.zst`. Inspect with `pacman -Qip` and `pacman -Qlp`.
+The working directory under /tmp contains the original makepkg output.
+Run `bash tests/desktop.sh` on a desktop with Wayland and XWayland.
+Use `PYTHONPATH=src python tests/check_video.py` for video integration.
 
-The stable channel excludes prereleases. Beta includes stable versions.
-Only the first 100 releases and vX.Y.Z or vX.Y.Z-beta[.N] tags are targeted.
-Source and pacman installs only check for releases. No production trust key
-is provisioned. Never bootstrap trust from a release download.
-
-The simulated user layout uses ~/.local/share/drakowave/current as a symlink
-to a version directory containing release.pem (trusted Ed25519 public key).
-A release must provide manifest.json with repo, tag and sha256 fields,
-manifest.sig (detached signature over exact JSON bytes) and drakowave.zip
-(flat source tree, logo, notices and matching public key). The previous
-directory is retained. With the player closed, run
-`python ~/.local/share/drakowave/previous/updates.py --rollback`
-to switch back after an upgrade. This reverts application files only.
-Profile migration and recovery require separate backup validation.
+Before publishing, test installation, updates and removal in a disposable
+system with a fresh home and a copy of an earlier profile. Check the menu,
+icons, command path and database integrity. Publish the exact source tag.
+[GitHub excludes prereleases from Latest](https://docs.github.com/en/rest/releases/releases#create-a-release).
+Keep explicit release and asset links in the README.

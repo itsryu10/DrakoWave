@@ -69,3 +69,4 @@ reports/
 
 DracoWave.json
 /dracowave
+*.pkg.tar.zst

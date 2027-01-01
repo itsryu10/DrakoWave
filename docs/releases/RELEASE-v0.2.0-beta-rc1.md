@@ -18,7 +18,7 @@ Release notes covering changes since v0.1.0-beta. The approved dragon logo appea
 - SQLite preserves named playlists, item order, duplicates, playback queue,
   custom artwork and resume points. Search metadata, select multiple rows,
   reorder by dragging and right-click to copy or move tracks across playlists. Migration keeps the
-  original JSON files. See [backup and recovery](https://github.com/itsryu10/DrakoWave/blob/main/README.md#back-up-your-playlists).
+  original JSON files. See [backup and recovery](https://github.com/itsryu10/DrakoWave/blob/v0.2.0-beta-rc1/README.md#back-up-your-playlists).
 - Music rows load artwork asynchronously with placeholders and caching.
   Online lookups require permission. Catalog previews and bounded Home
   selections reduce repeated work when browsing.

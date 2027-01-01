@@ -1,4 +1,4 @@
-"""Run with PYTHONPATH=. under a live Wayland or XWayland desktop."""
+"""Run with PYTHONPATH=src under a live Wayland or XWayland desktop."""
 import os
 from pathlib import Path
 import subprocess

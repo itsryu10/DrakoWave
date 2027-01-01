@@ -58,7 +58,7 @@ class DeviceMediaTests(unittest.TestCase):
             script = self.root / name
             script.write_text("#!/bin/sh\nexit 99\n")
             script.chmod(0o755)
-        result = subprocess.run(["/bin/sh", "phone-dependencies.sh"], stdin=subprocess.DEVNULL,
+        result = subprocess.run(["/bin/sh", "packaging/phone-dependencies.sh"], stdin=subprocess.DEVNULL,
                                 env={"PATH": str(self.root)}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0)
         self.assertIn("extra/ifuse", result.stderr)
