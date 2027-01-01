@@ -3,7 +3,7 @@ from draco import Navigation, surface
 from engine import PlaybackMixin
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
 import settings
-from themes import THEMES, LEGACY, palette
+from themes import THEMES, LEGACY, palette, colors, ink
 from video import VideoWindow, VideoSurface
 from tray import TrayMixin
 import math
@@ -245,15 +245,16 @@ class BarView(QWidget):
     def _move(self, v): self.win.sl.setValue(v); self.win._seek_to_val(v)
     def restyle(self):
         w = self.win; rgb = w._rgba; accent, on = w.th[5], w.th[6]
+        c = w.colors
         self._label_keys.clear()
-        self.lt.setStyleSheet(f"color:{rgb(255)};font-size:20px;font-weight:bold;"); self.la.setStyleSheet(f"color:{rgb(190)};font-size:13px;")
+        self.lt.setStyleSheet(f"color:{c['title']};font-size:20px;font-weight:bold;"); self.la.setStyleSheet(f"color:{c['secondary']};font-size:13px;")
         self.times.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
         self.sl.setStyleSheet(w.sl.styleSheet()); self.vs.setStyleSheet(w.vs.styleSheet())
         btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;}QPushButton:hover{background:%s;}"
         for b in (self.bo, self.bpl, self.btheme):
-            b.setStyleSheet(btn % (rgb(28), rgb(255), 16, 13, rgb(60)))
-        for b in (self.bp, self.bn): b.setStyleSheet(btn % (rgb(28), rgb(255), 23, 15, rgb(60)))
-        self.bplay.setStyleSheet(btn % (accent, on, 23, 17, accent))
+            b.setStyleSheet(btn % (rgb(28), c["icons"], 16, 13, rgb(60)))
+        for b in (self.bp, self.bn): b.setStyleSheet(btn % (rgb(28), c["icons"], 23, 15, rgb(60)))
+        self.bplay.setStyleSheet(btn % (c["play"], ink(QColor(c["play"])), 23, 17, accent))
         self.sync()
     def sync(self):
         w = self.win
@@ -426,7 +427,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         dialog = Preferences(self, SETTINGS_PATH)
         if section:
             for i in range(dialog.sections.count()):
-                if dialog.sections.item(i).text() == section:
+                if dialog.sections.item(i).data(Qt.ItemDataRole.UserRole) == section:
                     dialog.sections.setCurrentRow(i)
         dialog.exec()
         dialog.deleteLater()
@@ -493,6 +494,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def _apply_theme(self):
         self.th = palette(self.theme_mode, self.appearance.get(self.theme_mode)); name, skin, bg, fg, screen, accent, on = self.th
         wheel = skin == "ghiera"; rgb = self._rgba
+        self.colors = colors(self.th, self.appearance.get(self.theme_mode))
+        c = self.colors
         shell = QColor(*bg[:3]).name()
         self.setStyleSheet(f"""
             QMenu, QComboBox QAbstractItemView {{
@@ -504,26 +507,26 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             QMenu::item:disabled {{color:{rgb(135)}}}
         """)
         self.brand.setStyleSheet(f"color:{rgb(170)};font-size:13px;font-weight:bold;")
-        self.lt.setStyleSheet(f"color:{rgb(255)};font-size:19px;font-weight:bold;")
-        self.la.setStyleSheet(f"color:{rgb(200)};font-size:13px;")
+        self.lt.setStyleSheet(f"color:{c['title']};font-size:19px;font-weight:bold;")
+        self.la.setStyleSheet(f"color:{c['secondary']};font-size:13px;")
         for l in (self.lb, self.le, self.lr): l.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
         for l in self.vol_icons: l.setStyleSheet(f"color:{rgb(200)};")
         groove = "QSlider::groove:horizontal{height:6px;background:%s;border-radius:3px;}QSlider::sub-page:horizontal{background:%s;border-radius:3px;}" % (rgb(50), accent)
-        self.sl.setStyleSheet(groove + "QSlider::handle:horizontal{width:12px;height:12px;margin:-3px 0;border-radius:6px;background:%s;}" % rgb(255))
-        self.vs.setStyleSheet(groove + "QSlider::handle:horizontal{width:0px;}")
+        self.sl.setStyleSheet(groove.replace(accent, c["progress"]) + "QSlider::handle:horizontal{width:12px;height:12px;margin:-3px 0;border-radius:6px;background:%s;}" % rgb(255))
+        self.vs.setStyleSheet(groove.replace(accent, c["volume"]) + "QSlider::handle:horizontal{width:0px;}")
         btn = "QPushButton{background:%s;color:%s;border:none;border-radius:%dpx;font-size:%dpx;font-weight:bold;}QPushButton:hover{background:%s;}"
         self._style_toggle(self.bs, self.bar.bs, self.shuf)
         self._style_toggle(self.br, self.bar.br, self.rep)
         for b in (self.bo, self.bpl):
-            b.setStyleSheet(btn % (rgb(28), rgb(255), 19, 14, rgb(60)))
-        self.btheme.setStyleSheet(btn % (rgb(28), rgb(255), 17, 12, rgb(60)) + "QPushButton{padding:0 16px;}")
-        flat = btn % ("transparent", rgb(255), 18, 16, rgb(35))
+            b.setStyleSheet(btn % (rgb(28), c["icons"], 19, 14, rgb(60)))
+        self.btheme.setStyleSheet(btn % (rgb(28), c["icons"], 17, 12, rgb(60)) + "QPushButton{padding:0 16px;}")
+        flat = btn % ("transparent", c["icons"], 18, 16, rgb(35))
         for b in (self.bp, self.bn): b.setStyleSheet(flat)
-        for b in (self.bmenu, self.btheme2): b.setStyleSheet(btn % ("transparent", rgb(255), 18, 12, rgb(35)))
+        for b in (self.bmenu, self.btheme2): b.setStyleSheet(btn % ("transparent", c["icons"], 18, 12, rgb(35)))
         nano = self.theme_mode == "ipod_nano"
-        self.bplay.setStyleSheet(btn % (accent, on, 34 if nano else 42 if wheel else 34, 22, accent))
+        self.bplay.setStyleSheet(btn % (c["play"], ink(QColor(c["play"])), 34 if nano else 42 if wheel else 34, 22, accent))
         self.dial.wheel = wheel
-        self.dial.fill = QColor(screen or accent)
+        self.dial.fill = QColor(c["wheel"])
         self.dial.setFixedHeight(182 if nano else 222 if wheel else 76)
         self.dial.place()
         self.dial.update()
@@ -587,8 +590,15 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8
             bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10
             left = self.stage.mapTo(self, self.stage.rect().topLeft()).x() - 14
-            p.setBrush(QColor(self.th[4])); p.drawRoundedRect(left, top, self.stage.width() + 28, bottom - top, 18, 18)
+            p.setBrush(QColor(self.colors["panel"])); p.drawRoundedRect(left, top, self.stage.width() + 28, bottom - top, 18, 18)
         if self.expanded:
+            if "panel" in (self.appearance.get(self.theme_mode) or {}):
+                p.setBrush(QColor(self.colors["panel"]))
+                for pane in (self.navigation.shelf, self.pl_panel):
+                    if pane.isVisible():
+                        rect = pane.rect()
+                        rect.moveTopLeft(pane.mapTo(self, rect.topLeft()))
+                        p.drawRoundedRect(rect.adjusted(4, 4, -4, -4), 12, 12)
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QColor(self.th[5]))
             p.drawRoundedRect(self.rect().adjusted(1, 1, -2, -2), rad, rad)

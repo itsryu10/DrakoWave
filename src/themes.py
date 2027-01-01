@@ -56,3 +56,44 @@ PRESETS = {
     "Pure White": ("#f4f4f4", "#343434"),
     "Sunset": ("#693c50", "#ffa45b"),
 }
+
+COLOR_LABELS = {
+    "shell": "Scocca", "accent": "Controlli", "panel": "Pannelli",
+    "wheel": "Ghiera", "play": "Play / Pausa", "icons": "Icone",
+    "title": "Titoli", "secondary": "Testi secondari",
+    "progress": "Avanzamento", "volume": "Volume",
+}
+
+
+def colors(theme, options):
+    _, _, bg, fg, screen, accent, _ = theme
+    text = QColor(*fg).name()
+    result = dict(shell=QColor(*bg).name(), accent=accent, panel=screen or QColor(*bg).name(),
+                  wheel=screen or accent, play=accent, icons=text, title=text,
+                  secondary=text, progress=accent, volume=accent)
+    if isinstance(options, dict):
+        for key in result:
+            if key in options and QColor(str(options[key])).isValid():
+                result[key] = QColor(str(options[key])).name()
+    return result
+
+
+def read_preset(path):
+    import json
+    import re
+    if path.stat().st_size > 8192:
+        raise ValueError
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise ValueError
+    skin, options = data.get("skin"), data.get("colors")
+    if not isinstance(skin, str) or skin not in THEMES or not isinstance(options, dict):
+        raise ValueError
+    alpha = options.get("alpha")
+    if type(alpha) is not int or not 175 <= alpha <= 255 or not {"shell", "accent"} <= options.keys():
+        raise ValueError
+    for key, value in options.items():
+        if key != "alpha" and (key not in COLOR_LABELS or not isinstance(value, str)
+                               or not re.fullmatch("#[0-9a-fA-F]{6}", value)):
+            raise ValueError
+    return skin, options

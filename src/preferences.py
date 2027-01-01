@@ -1,11 +1,13 @@
 """DrakoWave preferences. Changes are applied to the live player."""
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QStackedWidget, QHBoxLayout, QListWidget, QFormLayout, QWidget,
+from PyQt6.QtWidgets import (QDialog, QScrollArea, QListWidgetItem, QVBoxLayout, QStackedWidget, QHBoxLayout, QListWidget, QFormLayout, QWidget,
     QPushButton, QCheckBox, QComboBox, QSlider, QLabel, QColorDialog, QInputDialog,
     QFileDialog, QLineEdit, QMessageBox, QSpinBox)
+import json
+from pathlib import Path
 import settings
-from themes import THEMES, PRESETS
+from themes import THEMES, PRESETS, COLOR_LABELS, read_preset
 
 
 def apply_engine(p, prefs, key):
@@ -34,7 +36,7 @@ class Preferences(QDialog):
         self.sections.currentRowChanged.connect(self.tabs.setCurrentIndex)
         body.addWidget(self.sections)
         body.addWidget(self.tabs, 1)
-        self.resize(690, 440)
+        self.resize(830, 620)
         self.controls = {}
         self.page("Audio")
         devices = {"Automatico": "auto"}
@@ -83,7 +85,7 @@ class Preferences(QDialog):
         self.skin.activated.connect(lambda: self.change(self.skin.currentData()))
         self.form.addRow("Skin", self.skin)
         self.colors = {}
-        for label, key in (("Scocca", "shell"), ("Controlli", "accent")):
+        for key, label in COLOR_LABELS.items():
             b = QPushButton()
             b.clicked.connect(lambda _, k=key: self.pick(k))
             self.form.addRow(label, b)
@@ -116,6 +118,8 @@ class Preferences(QDialog):
         self.form.addRow(actions)
         self.saved.currentIndexChanged.connect(self.actions)
         self.actions()
+        self.button("Importa combinazione…", self.import_preset)
+        self.button("Esporta combinazione…", self.export_preset)
         self.button("Ripristina questa skin", self.reset)
         self.page("Libreria e copertine")
         self.folders = QComboBox()
@@ -145,6 +149,10 @@ class Preferences(QDialog):
         self.button("Controlla aggiornamenti", self.check_updates)
         self.check("Controlla aggiornamenti all’avvio", "startup_check")
         self.choice("Canale", "beta_channel", {"Stable": False, "Beta": True}, False)
+        self.page("Informazioni")
+        self.form.addRow(QLabel("DrakoWave v0.2.3 RC2"))
+        self.form.addRow(QLabel("GPL-3.0-only"))
+        self.button("Informazioni", win.navigation.home.about)
         done = QPushButton("Fine")
         done.clicked.connect(self.accept)
         layout.addWidget(done)
@@ -162,10 +170,21 @@ class Preferences(QDialog):
 
     def page(self, name):
         page = QWidget()
-        self.sections.addItem(name)
-        self.tabs.addWidget(page)
+        icon = "♫ ▷ ⏵ ◐ ▤ ▣ ⚙ ↻ ⓘ".split()[self.tabs.count()]
+        item = QListWidgetItem(f"{icon}   {name}", self.sections)
+        item.setData(Qt.ItemDataRole.UserRole, name)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QScrollArea.Shape.NoFrame)
+        area.setWidget(page)
+        self.tabs.addWidget(area)
         self.form = QFormLayout(page)
+        self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        self.form.setContentsMargins(20, 16, 20, 20)
         self.form.setSpacing(14)
+        heading = QLabel(name)
+        heading.setStyleSheet("font-size:20px;font-weight:bold;padding-bottom:8px")
+        self.form.addRow(heading)
 
     def button(self, label, fn):
         b = QPushButton(label)
@@ -225,6 +244,10 @@ class Preferences(QDialog):
         w = self.w
         shell = QColor(*w.th[2])
         self.options = dict(shell=shell.name(), accent=w.th[5], alpha=shell.alpha())
+        custom = w.appearance.get(w.theme_mode)
+        if isinstance(custom, dict):
+            self.options.update({key: w.colors[key] for key in custom if key in w.colors})
+        self.colors["wheel"].setEnabled(w.dial.wheel)
         self.skin.setCurrentIndex(self.skin.findData(w.theme_mode))
         self.fade.blockSignals(True)
         self.fade.setValue(255-shell.alpha())
@@ -235,8 +258,8 @@ class Preferences(QDialog):
                            f"border:1px solid {w._rgba(80)}}}"
                            f"QListWidget::item:selected,QPushButton:hover{{background:{w.th[5]};color:{w.th[6]}}}")
         for key, b in self.colors.items():
-            b.setText(self.options[key] + "   ·   RGB / HEX")
-            b.setStyleSheet(f"border-left:28px solid {self.options[key]}")
+            b.setText(w.colors[key] + "   ·   RGB / HEX")
+            b.setStyleSheet(f"border-left:28px solid {w.colors[key]}")
 
     def change(self, key):
         self.w.remember_extent()
@@ -266,13 +289,36 @@ class Preferences(QDialog):
 
     def pick(self, key):
         old = self.w.appearance.copy()
-        dialog = QColorDialog(QColor(self.options[key]), self)
+        dialog = QColorDialog(QColor(self.w.colors[key]), self)
         dialog.setOption(QColorDialog.ColorDialogOption.DontUseNativeDialog)
         dialog.currentColorChanged.connect(lambda c: self.edit(key, c.name(), True))
         if not dialog.exec():
             self.w.appearance = old
         self.apply()
         dialog.deleteLater()
+
+    def import_preset(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Importa combinazione…", "", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            skin, options = read_preset(Path(path))
+        except (ValueError, OSError):
+            QMessageBox.warning(self, "Combinazione", "File non valido o illeggibile.")
+            return
+        self.w.appearance[skin] = options
+        self.change(skin)
+        self.apply()
+        self.saved.setCurrentIndex(-1)
+        self.store()
+
+    def export_preset(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Esporta combinazione…", "DrakoWave-skin.json", "JSON (*.json)")
+        if path:
+            try:
+                Path(path).write_text(json.dumps(dict(skin=self.w.theme_mode, colors=self.options), indent=2))
+            except OSError as error:
+                QMessageBox.warning(self, "Combinazione", str(error))
 
     def reset(self):
         self.w.appearance.pop(self.w.theme_mode, None)

@@ -480,3 +480,22 @@ class RenderingTests(unittest.TestCase):
             self.assertFalse(label.motion.isActive())
         w.hide()
         self.assertFalse(w.lt.motion.isActive() or w.bar.lt.motion.isActive())
+
+    def test_skin_json(self):
+        import json
+        from preferences import Preferences
+        from themes import read_preset
+        dialog = Preferences(self.win, player.SETTINGS_PATH)
+        path = player.SETTINGS_PATH.with_name("skin.json")
+        dialog.edit("title", "#123456")
+        with patch("preferences.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+            dialog.export_preset()
+        skin, options = read_preset(path)
+        self.assertEqual(skin, "barra")
+        self.assertEqual(options["title"], "#123456")
+        dialog.change("vetro")
+        self.assertNotEqual(self.win.colors["title"], "#123456")
+        options["play"] = "invalid"
+        path.write_text(json.dumps(dict(skin=skin, colors=options)))
+        with self.assertRaises(ValueError):
+            read_preset(path)
