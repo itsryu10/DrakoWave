@@ -57,3 +57,10 @@ class OutputTests(unittest.TestCase):
             self.assertIn("hwdec-current   " + backend, report)
             if backend == "no":
                 self.assertIn("software", report)
+
+    def test_loadfile_api(self):
+        from engine import load_options
+        for count, expected in ((3, ("hwdec=no",)), (4, (-1, "hwdec=no"))):
+            commands = [{"name": "loadfile", "args": [{}] * count}]
+            self.assertEqual(load_options(commands, "hwdec=no"), expected)
+            self.assertEqual(load_options(commands, ""), ())

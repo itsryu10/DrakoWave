@@ -15,10 +15,21 @@ from library_store import ResumePoint
 CHECKPOINT_SECONDS = 10
 
 
+def load_options(commands, options):
+    """mpv 0.38 inserted a playlist index before the loadfile options."""
+    if not options:
+        return ()
+    for command in commands or ():
+        if command["name"] == "loadfile" and len(command["args"]) == 3:
+            return (options,)
+    return (-1, options)
+
+
 class PlaybackMixin:
     def _mpv(self):
         locale.setlocale(locale.LC_NUMERIC, "C")
         self.p = mpv.MPV(vo="libmpv", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
+        self._commands = [c for c in self.p.command_list if c["name"] == "loadfile"]
         # Let mpv probe the available hardware for each stream and retry in
         # software after decoder errors. Older mpv builds keep their default.
         try:

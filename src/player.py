@@ -2,7 +2,7 @@ import language
 from language import tr
 from branding import application_icon
 from draco import Navigation, surface
-from engine import PlaybackMixin
+from engine import PlaybackMixin, load_options
 from mpris import MprisMixin, MprisPlayerAdaptor, MprisRootAdaptor, QDBusConnection
 import settings
 from themes import THEMES, LEGACY, palette, colors, ink
@@ -741,7 +741,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
             if paused or self._resume_target is not None or self._start_after_show:
                 self.p.pause = True
             # MPV.play() discards the loadfile result, including the entry ID.
-            result = self.p.command("loadfile", path.encode(mpv.fs_enc), "replace", *([-1, options] if options else []))
+            result = self.p.command("loadfile", path.encode(mpv.fs_enc), "replace", *load_options(self._commands, options))
             entry_id = result.get("playlist_entry_id") if isinstance(result, dict) else None
             if type(entry_id) is not int or entry_id <= 0:
                 raise ValueError(tr("playlist_entry_id mancante o non valido"))

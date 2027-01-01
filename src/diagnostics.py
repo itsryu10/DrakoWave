@@ -12,7 +12,9 @@ def hdr(stream):
     modes = []
     for entry in side:
         if "dv_profile" in entry:
-            modes.append(f'{tr('Dolby Vision profilo ')}{entry["dv_profile"]}{tr(' · compatibilità BL ')}{entry.get("dv_bl_signal_compatibility_id", tr("n/d"))}')
+            modes.append(tr("Dolby Vision profilo ") + str(entry["dv_profile"])
+                         + tr(" · compatibilità BL ")
+                         + str(entry.get("dv_bl_signal_compatibility_id", tr("n/d"))))
     if any("2094-40" in label or "HDR10+" in label for label in labels):
         modes.append("HDR10+")
     if transfer == "smpte2084":

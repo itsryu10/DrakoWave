@@ -155,7 +155,7 @@ class PlaylistPanel(QWidget):
         library = self.win.library
         buttons = QMessageBox.StandardButton
         answer = QMessageBox.question(self, tr("Elimina playlist"),
-            f'{tr('Eliminare «')}{library.current["name"]}{tr('»? I file resteranno sul disco.')}',
+            tr("Eliminare «") + library.current["name"] + tr("»? I file resteranno sul disco."),
             buttons.Yes | buttons.No, buttons.No)
         if answer == buttons.Yes:
             library.delete()
