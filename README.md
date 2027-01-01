@@ -49,6 +49,29 @@ A Linux desktop with OpenGL, audio output, FFmpeg and libmpv. Phone support may 
 
 ## Installation and removal
 
+### Which file should I download?
+
+Open the [latest release](https://github.com/itsryu10/DrakoWave/releases/latest) and download the appropriate file from the **Assets** section.
+
+| Linux distribution | File to download |
+| --- | --- |
+| Arch Linux | `DrakoWave.pkg.tar.zst` |
+| CachyOS | `DrakoWave.pkg.tar.zst` |
+| EndeavourOS | `DrakoWave.pkg.tar.zst` |
+| Ubuntu | Source code (zip) |
+| Debian | Source code (zip) |
+| Linux Mint | Source code (zip) |
+| Pop!_OS | Source code (zip) |
+| Fedora | Source code (zip) |
+| openSUSE | Source code (zip) |
+| Other compatible Linux distributions | Source code (zip) |
+
+**Source code (tar.gz)** is an alternative to the ZIP archive and contains the same source files.
+
+**Important:** The `.pkg.tar.zst` package is intended only for compatible Pacman-based distributions.
+
+After downloading the correct file, follow the installation instructions for your distribution below.
+
 ### Arch Linux, CachyOS and compatible derivatives
 
 Close DrakoWave before updating. **The native package is not digitally signed.** Compare `sha256sum DrakoWave.pkg.tar.zst` with the checksum in the release notes. Keep your system signature policy in place. If it requires signed packages, use the source instructions.
