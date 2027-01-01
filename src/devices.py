@@ -271,6 +271,23 @@ class Devices(QWidget):
         self.selector.blockSignals(False)
         self.start_volume()
 
+    def translate_status(self, convert=lambda text: text):
+        names = self.snapshot[1] if self.snapshot else ()
+        hints = " · ".join(convert(n) for n in names if n.endswith("."))
+        if self.selector.currentData() is None:
+            label = names[-1] if names and not names[-1].endswith(".") else tr("Nessun dispositivo accessibile")
+            self.selector.setItemText(0, "USB · " + label if names else tr("Nessun dispositivo"))
+            hint = hints or tr("Collega uno smartphone via USB.")
+            self.status.setText(hint + tr(" Android: seleziona Trasferimento file. iOS: tocca Autorizza."))
+            return
+        self.status.setText(tr("USB collegato  ·  Accesso autorizzato  ·  Sola lettura") +
+                            ("\n" + hints if hints else ""))
+        if self.scanning:
+            n = self.list.count()
+            self.summary.setText(tr("Scansione in corso…") + (f" {n} file" if n else ""))
+        else:
+            self.describe()
+
     def start_volume(self):
         self.token.set()
         self.token = token = Event()
@@ -281,15 +298,9 @@ class Devices(QWidget):
         root = self.selector.currentData()
         self.scanning = root is not None
         self.progress.setVisible(self.scanning)
-        names = self.snapshot[1]
+        self.translate_status()
         if root is None:
-            hint = " · ".join(n for n in names if n.endswith(".")) or tr("Collega uno smartphone via USB.")
-            self.status.setText(hint + tr(" Android: seleziona Trasferimento file. iOS: tocca Autorizza."))
             return
-        extra = " · ".join(n for n in names if n.endswith("."))
-        self.status.setText(tr("USB collegato  ·  Accesso autorizzato  ·  Sola lettura") +
-                            ("\n" + extra if extra else ""))
-        self.summary.setText(tr("Scansione in corso…"))
 
         def run():
             try:

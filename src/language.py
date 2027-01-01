@@ -1,6 +1,10 @@
 """Italian source messages and their English translations."""
 
 EN = {
+    "Aggiornamento interrotto. {error}": "Update interrupted. {error}",
+    "Ultima versione nel canale {tag}. Nessun aggiornamento.": "Latest version on this channel {tag}. No updates.",
+    "Disponibile {tag}. Consulta le note di rilascio.": "Available {tag}. See release notes.",
+    "Download…": "Downloading…",
     "playlist_entry_id mancante o non valido": "Missing or invalid playlist_entry_id",
     '\nChiudere perdendo le modifiche non salvate?': '\nClose and discard unsaved changes?',
     '\nSink audio   ': '\nAudio sink   ',
@@ -373,12 +377,14 @@ def tr(source):
 def select(language=None):
     global current, _translator
     from PyQt6.QtCore import QLocale, QTranslator, QLibraryInfo, QCoreApplication
+    from PyQt6 import sip
     app = QCoreApplication.instance()
     if language not in ("it", "en"):
         language = "it" if QLocale.system().language() == QLocale.Language.Italian else "en"
     current = language
     if _translator is not None:
-        app.removeTranslator(_translator)
+        if not sip.isdeleted(_translator):
+            app.removeTranslator(_translator)
         _translator = None
     if language == "it":
         translator = QTranslator()
@@ -419,17 +425,13 @@ def switch(win, language):
     devices = nav.catalogs["Dispositivi"]
     devices.kind.setItemText(0, tr("Musica"))
     devices.selector.setAccessibleName(tr("Dispositivo USB"))
-    devices.describe()
-    if devices.selector.currentData():
-        status = devices.status.text().splitlines()
-        devices.status.setText("\n".join(convert(line) for line in status))
-        if devices.scanning:
-            devices.summary.setText(tr("Scansione in corso…"))
-    else:
-        devices.selector.setItemText(0, tr("Nessun dispositivo"))
-        devices.status.setText(tr("Collega uno smartphone via USB.") +
-                               tr(" Android: seleziona Trasferimento file. iOS: tocca Autorizza."))
+    devices.translate_status(convert)
+    if getattr(win, "_restored_idle", False) and win.la.text() in ("File non disponibile", "File unavailable"):
+        win.la.setText(tr("File non disponibile"))
+    result = win.pl_panel.import_result
     win.pl_panel.update_count()
+    if result:
+        win.pl_panel.show_import_result(*result)
     if not win.queue.current and not win._loaded:
         for label in (win.lt, win.la):
             if label.text() in ("No file", "Nessun file", "Open or drop a file", "Apri o trascina un file"):
@@ -455,7 +457,4 @@ def switch(win, language):
     if win.diagnostics.isVisible():
         win.diagnostics.refresh()
     if win.updater:
-        from updates import VERSION
-        win.updater.installed.setText(tr("Installata ") + VERSION)
-        win.updater.status.setText(convert(win.updater.status.text()))
-        win.updater.setWindowTitle(tr("Aggiornamenti DrakoWave"))
+        win.updater.translate()

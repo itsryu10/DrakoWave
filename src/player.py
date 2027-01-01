@@ -426,6 +426,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.diagnostics = Diagnostics(self)
         QShortcut(QKeySequence("Ctrl+I"), self).activated.connect(self.diagnostics.show)
         self.video = VideoWindow(self, fmt)
+        self.bar.sl.setToolTip(self.sl.toolTip())
+        self.bar.vs.setToolTip(self.vs.toolTip())
+        self.video.seek.setToolTip(self.sl.toolTip())
+        self.video.volume.setToolTip(self.vs.toolTip())
         self.navigation = Navigation(self, h)
         self._apply_theme()
     def _rgba(self, alpha):
@@ -595,13 +599,20 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         p.fillRect(e.rect(), Qt.GlobalColor.transparent)
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         p.setBrush(surface(self)); p.drawRoundedRect(0, 0, self.width(), self.height(), rad, rad)
-        if wheel and not self.root_view.isHidden():
+        custom = self.appearance.get(self.theme_mode)
+        panel = isinstance(custom, dict) and "panel" in custom
+        if panel and self.bar.isVisible():
+            rect = self.bar.rect()
+            rect.moveTopLeft(self.bar.mapTo(self, rect.topLeft()))
+            p.setBrush(QColor(self.colors["panel"]))
+            p.drawRoundedRect(rect.adjusted(10, 10, -10, -10), 18, 18)
+        if (wheel or panel) and not self.root_view.isHidden():
             top = self.stage.mapTo(self, self.stage.rect().topLeft()).y() - 8
             bottom = self.le.mapTo(self, self.le.rect().bottomLeft()).y() + 10
             left = self.stage.mapTo(self, self.stage.rect().topLeft()).x() - 14
             p.setBrush(QColor(self.colors["panel"])); p.drawRoundedRect(left, top, self.stage.width() + 28, bottom - top, 18, 18)
         if self.expanded:
-            if "panel" in (self.appearance.get(self.theme_mode) or {}):
+            if panel:
                 p.setBrush(QColor(self.colors["panel"]))
                 for pane in (self.navigation.shelf, self.pl_panel):
                     if pane.isVisible():
@@ -842,6 +853,8 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
     def _set_vol(self, v):
         self.p.volume = v
         self.vs.setToolTip(f"Volume — {v}%")
+        self.bar.vs.setToolTip(self.vs.toolTip())
+        self.video.volume.setToolTip(self.vs.toolTip())
     def toggle_shuf(self):
         self.shuf = not self.shuf
         self.queue.reset_shuffle()

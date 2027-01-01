@@ -61,3 +61,12 @@ class UpdateTests(unittest.TestCase):
         self.assertNotEqual(current.resolve(), old)
         updates.rollback(root)
         self.assertEqual(current.resolve(), old)
+
+    def test_release_flag_cannot_promote_a_candidate(self):
+        final = dict(tag_name="v0.2.3", draft=False, prerelease=False)
+        prior = dict(final, tag_name="v0.2.2")
+        for flag in (True, False):
+            candidate = dict(final, tag_name="v0.2.3-rc2", prerelease=flag)
+            self.assertEqual(updates.latest([candidate, prior], False), prior)
+            self.assertEqual(updates.latest([candidate, prior], True), candidate)
+            self.assertEqual(updates.latest([candidate, final], True), final)

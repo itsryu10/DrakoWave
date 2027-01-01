@@ -525,9 +525,17 @@ class RenderingTests(unittest.TestCase):
         import language
         for path in Path(player.__file__).parent.glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
-                if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "tr" and isinstance(node.args[0], ast.Constant):
+                if not isinstance(node, ast.Call) or not node.args:
+                    continue
+                call = getattr(node.func, "id", "") == "tr" or getattr(node.func, "attr", "") == "show_status"
+                if call and isinstance(node.args[0], ast.Constant):
                     self.assertTrue(language.EN.get(node.args[0].value), (path, node.lineno))
         self.assertTrue(all(source.strip() and text.strip() for source, text in language.EN.items()))
+        from string import Formatter
+        def fields(message):
+            return sorted(key for _, key, _, _ in Formatter().parse(message) if key)
+        for source, target in language.EN.items():
+            self.assertEqual(fields(source), fields(target), source)
 
     def test_locale_and_saved_override(self):
         import language
@@ -562,3 +570,59 @@ class RenderingTests(unittest.TestCase):
                         self.assertNotIn(widget.text(), language.EN)
                     if cls != player.QLabel and widget.text():
                         self.assertTrue(widget.toolTip(), widget.text())
+
+    def test_dynamic_messages_and_tooltips(self):
+        from preferences import Preferences
+        from updates import UpdateDialog
+        from help_text import HELP
+        import language
+        w = self.win
+        d = Preferences(w, player.SETTINGS_PATH)
+        w.updater = UpdateDialog(w)
+        w.updater.result(dict(tag_name="v0.2.4-rc1", body="Musica"), False)
+        w.pl_panel.show_import_result(3, 5)
+        for code in ("en", "it", "en"):
+            d.set("language", code)
+            self.assertIn("Available" if code == "en" else "Disponibile", w.updater.status.text())
+            self.assertIn("v0.2.4-rc1", w.updater.status.text())
+            self.assertEqual(w.updater.notes.toPlainText(), "Musica")
+            self.assertEqual(w.pl_panel.count.text(), "3 added · 5 skipped" if code == "en" else "3 aggiunti · 5 ignorati")
+            for widget, key in d.tips.items():
+                self.assertEqual(widget.toolTip(), HELP[key][code == "en"])
+                self.assertNotEqual(*HELP[key])
+            self.assertTrue(all(b.toolTip() for b in (w.bar.sl, w.bar.vs, w.video.seek, w.video.volume)))
+            self.assertEqual(language.current, code)
+        w.updater.show_status("Aggiornamento interrotto. {error}", error="API {404}")
+        d.set("language", "it")
+        self.assertEqual(w.updater.status.text(), "Aggiornamento interrotto. API {404}")
+
+    def test_full_skin_round_trip(self):
+        from preferences import Preferences
+        from themes import COLOR_LABELS
+        w = self.win
+        w.show()
+        d = Preferences(w, player.SETTINGS_PATH)
+        path = player.SETTINGS_PATH.with_name("colors.json")
+        for i, skin in enumerate(player.THEMES):
+            d.change(skin)
+            expected = {key: f"#{index + 16 * i:06x}" for index, key in enumerate(COLOR_LABELS)}
+            for key, value in expected.items():
+                d.edit(key, value)
+            d.edit("alpha", 202)
+            with patch("preferences.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+                d.export_preset()
+            d.reset()
+            with patch("preferences.QFileDialog.getOpenFileName", return_value=(str(path), "")), \
+                    patch("preferences.QInputDialog.getText", return_value=(skin, True)):
+                d.import_preset()
+            self.assertEqual(w.colors, expected)
+            self.assertEqual(w.grab().toImage().pixelColor(0, 0).alpha(), 0)
+            self.assertEqual(w.th[2][3], 202)
+        saved = player.settings.read(player.SETTINGS_PATH)
+        for skin in player.THEMES:
+            self.assertEqual(saved["presets"][skin], [skin, saved["appearance"][skin]])
+        d.set("scroll_titles", False)
+        other = player.MediaPlayer()
+        self.addCleanup(other.close)
+        self.assertFalse(other.lt.scroll or other.bar.lt.scroll)
+        self.assertEqual(other.appearance, saved["appearance"])

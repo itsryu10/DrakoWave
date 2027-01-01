@@ -78,6 +78,11 @@ for key in player.THEMES:
  wait(130)
  image=w.grab().toImage()
  assert image.pixelColor(0,0).alpha()==0,key
+ for frame in range(5):
+  wait(35)
+  snap=w.grab().toImage()
+  assert all(snap.pixelColor(x,y).alpha()==0 for x in (0,snap.width()-1) for y in (0,snap.height()-1)),key
+  assert snap.pixelColor(snap.width()//2,3)==image.pixelColor(image.width()//2,3),key
  assert not w.root_view.testAttribute(qt.WidgetAttribute.WA_NativeWindow)
  assert not w.centralWidget().windowHandle()
  assert w.windowHandle().format().alphaBufferSize() >= 8

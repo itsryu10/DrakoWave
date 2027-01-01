@@ -104,6 +104,7 @@ class UpdateDialog(QDialog):
         layout = QVBoxLayout(self)
         self.installed = QLabel(tr("Installata ") + VERSION)
         layout.addWidget(self.installed)
+        self.message = ("", {})
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
@@ -116,6 +117,16 @@ class UpdateDialog(QDialog):
             layout.addWidget(widget)
         self.busy = False
 
+    def show_status(self, template, **values):
+        self.message = template, values
+        self.status.setText(tr(template).format(**values))
+
+    def translate(self):
+        self.setWindowTitle(tr("Aggiornamenti DrakoWave"))
+        self.installed.setText(tr("Installata ") + VERSION)
+        template, values = self.message
+        self.show_status(template, **values)
+
     def check(self, beta, silent=False):
         if not silent:
             self.show()
@@ -123,7 +134,7 @@ class UpdateDialog(QDialog):
             return
         self.install.hide()
         self.notes.clear()
-        self.status.setText(tr("Controllo in corso…"))
+        self.show_status("Controllo in corso…")
         self.fetch(API, lambda data: self.result(latest(json.loads(data), beta), silent))
 
     def fetch(self, url, callback, limit=LIMIT):
@@ -151,7 +162,7 @@ class UpdateDialog(QDialog):
                     raise ValueError(reply.errorString())
                 callback(bytes(reply.readAll()))
             except Exception as error:
-                self.status.setText(f"{tr('Aggiornamento interrotto. ')}{error}")
+                self.show_status("Aggiornamento interrotto. {error}", error=str(error))
 
         reply.downloadProgress.connect(progress)
         reply.finished.connect(finish)
@@ -159,16 +170,16 @@ class UpdateDialog(QDialog):
     def result(self, release, silent):
         self.install.hide()
         if not release:
-            self.status.setText(tr("Nessuna versione nel canale selezionato"))
+            self.show_status("Nessuna versione nel canale selezionato")
             return
         self.tag = release["tag_name"]
         self.notes.setPlainText(release["body"] or "")
         if version(self.tag) <= version(VERSION):
-            self.status.setText(f"{tr('Ultima versione nel canale ')}{self.tag}{tr('. Nessun aggiornamento.')}")
+            self.show_status("Ultima versione nel canale {tag}. Nessun aggiornamento.", tag=self.tag)
             return
         if silent:
             self.show()
-        self.status.setText(f"{tr('Disponibile ')}{self.tag}{tr('. Consulta le note di rilascio.')}")
+        self.show_status("Disponibile {tag}. Consulta le note di rilascio.", tag=self.tag)
 
     def download(self):
         if self.install.isHidden() or self.busy:
@@ -176,19 +187,19 @@ class UpdateDialog(QDialog):
         if QMessageBox.question(self, tr("Conferma"), f"{tr('Installare ')}{self.tag}{tr(' al prossimo avvio?')}") != QMessageBox.StandardButton.Yes:
             return
         self.install.hide()
-        self.status.setText(tr("Verifica della firma…"))
+        self.show_status("Verifica della firma…")
         self.fetch(self.base + "manifest.json", self.signature, 4096)
 
     def signature(self, manifest):
         def verified(sig):
             digest = authenticate(self.tag, manifest, sig, HERE / "release.pem")
-            self.status.setText("Download…")
+            self.show_status("Download…")
             self.fetch(self.base + "drakowave.zip", lambda data: self.apply(data, digest))
         self.fetch(self.base + "manifest.sig", verified, 1024)
 
     def apply(self, data, digest):
         activate(ROOT, data, digest, HERE)
-        self.status.setText(tr("Installazione completata. Riavvia DrakoWave."))
+        self.show_status("Installazione completata. Riavvia DrakoWave.")
 
 
 def rollback(root):

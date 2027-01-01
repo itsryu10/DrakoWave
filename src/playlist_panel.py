@@ -26,6 +26,7 @@ class PlaylistPanel(QWidget):
         self.extensions = extensions
         self.view = "playlist"
         self.drag = self.undo = self.scan = None
+        self.import_result = None
         self._locations = {}
         self.favorites = set()
         self.timestamps = {}
@@ -242,7 +243,12 @@ class PlaylistPanel(QWidget):
         indexes = sorted(self.list.selectionModel().selectedRows(), key=lambda idx: idx.row())
         return [(idx.data(IDENTITY), idx.data(PATH)) for idx in indexes if idx.isValid()]
 
+    def show_import_result(self, added, skipped):
+        self.import_result = added, skipped
+        self.count.setText(f"{added}{tr(' aggiunti · ')}{skipped}{tr(' ignorati')}")
+
     def update_count(self, *_):
+        self.import_result = None
         count = self.proxy.rowCount()
         selected = len(self.list.selectionModel().selectedRows())
         text = f"{count}{tr(' di ')}{len(self.tracks.rows)}" if self.proxy.words or self.proxy.extensions else str(count)
@@ -674,4 +680,4 @@ class PlaylistPanel(QWidget):
             self.copy_to(target[0], pairs, target[1])
         self.update_count()
         if skipped:
-            self.count.setText(f"{len(pairs)}{tr(' aggiunti · ')}{skipped}{tr(' ignorati')}")
+            self.show_import_result(len(pairs), skipped)

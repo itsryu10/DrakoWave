@@ -103,6 +103,7 @@ class Preferences(QDialog):
         fade_row.addWidget(self.fade)
         self.percent = QLabel()
         fade_row.addWidget(self.percent)
+        self.fade_row = fade_row
         self.form.addRow("Trasparenza", fade_row)
         self.saved = QComboBox()
         for name in PRESETS:
@@ -196,11 +197,20 @@ class Preferences(QDialog):
             label = tr(COLOR_LABELS[key])
             button.setToolTip(f"{label} · RGB / HEX. Preview this skin immediately." if english else
                               f"{label} · RGB / HEX. Anteprima immediata sulla skin attiva.")
+        for field in (*self.tips, *self.colors.values()):
+            form = field.parentWidget().layout()
+            if isinstance(form, QFormLayout):
+                label = form.labelForField(self.fade_row if field is self.fade else field)
+                if label:
+                    label.setToolTip(field.toolTip())
+        self.percent.setToolTip(self.fade.toolTip())
         for setter, source in self.messages:
             setter(tr(source))
         for i in range(self.sections.count()):
             item = self.sections.item(i)
-            item.setText(item.text().split("   ")[0] + "   " + tr(item.data(Qt.ItemDataRole.UserRole)))
+            section = tr(item.data(Qt.ItemDataRole.UserRole))
+            item.setText(item.text().split("   ")[0] + "   " + section)
+            item.setToolTip(section)
         for key in ("alang", "slang"):
             self.controls[key].setPlaceholderText(tr("es. ita,eng"))
 
