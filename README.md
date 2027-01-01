@@ -2,6 +2,15 @@
 <h1 align="center">DrakoWave</h1>
 <p align="center">A customizable Linux player for local music and video. Choose English or Italian in Settings.</p>
 
+## What's new in v0.2.3 RC2
+
+- Switch between English and Italian under **Settings → General** while music or video keeps playing. Hover over a setting for help.
+- Set colors and transparency for each skin, exchange JSON presets and choose whether long titles scroll.
+- Press **Ctrl+I** during playback to check the OpenGL renderer, active decoder and dropped frames.
+- Install from source in a private Python environment with a desktop launcher.
+
+This is a release candidate. DrakoWave's **Stable** channel excludes RC tags even when GitHub lists one as Latest. The **Beta** channel includes them.
+
 ## Music and video
 
 Browse albums by cover, search your music and video folders separately, or press **Ctrl+L** to switch between the library and the compact player.
@@ -32,11 +41,19 @@ Choose a layout under **Appearance**, adjust its colors and transparency, and sa
 
 A Linux desktop with OpenGL, audio output, FFmpeg and libmpv. Phone support may require extra USB tools.
 
+## Compatibility and limits
+
+**Tested on CachyOS** with KDE Plasma, Wayland and XWayland on an AMD Radeon RX 9070 XT. Tests covered 4K H.264 playback with VA-API, software fallback, audio and subtitle selection, MPRIS artwork and the native package upgrade from RC1. The source installer passed isolated tests with Python 3.11 through 3.14 on this host.
+
+**Still to be verified** on native Xorg, Intel and NVIDIA GPUs, multi-GPU systems, physical phones and full installations of the other distributions below. Codec availability depends on your FFmpeg and mpv builds. HDR processing targets an SDR surface. Renderer diagnostics cannot confirm the physical display or DAC output.
+
 ## Installation and removal
 
 ### Arch Linux, CachyOS and compatible derivatives
 
-Install or update from the folder containing the native package.
+Close DrakoWave before updating. **The native package is not digitally signed.** Compare `sha256sum DrakoWave.pkg.tar.zst` with the checksum in the release notes. Keep your system signature policy in place. If it requires signed packages, use the source instructions.
+
+Run this command from the folder containing the package.
 
 ```bash
 sudo pacman -U DrakoWave.pkg.tar.zst
@@ -50,7 +67,13 @@ Choose your distribution for dependency commands and removal instructions.
 
 [Ubuntu](docs/SOURCE.md#ubuntu-2404-lts) · [Debian](docs/SOURCE.md#debian-13-trixie) · [Linux Mint](docs/SOURCE.md#linux-mint-22x) · [Pop!_OS](docs/SOURCE.md#pop_os-2404-lts) · [Fedora](docs/SOURCE.md#fedora-workstation) · [openSUSE](docs/SOURCE.md#opensuse-tumbleweed) · [Other distributions](docs/SOURCE.md#other-distributions)
 
-After installing the dependencies, run `python3 packaging/source.py install` from the extracted source directory. Use `python3 packaging/source.py uninstall` to remove it. On openSUSE use `python3.13` for both commands.
+Run these commands from the extracted source directory after installing the dependencies in the guide.
+
+| Distribution | Install or update | Remove |
+| --- | --- | --- |
+| Ubuntu 24.04, Debian 13, Linux Mint 22, Pop!_OS 24.04, Fedora Workstation | `python3 packaging/source.py install` | `python3 packaging/source.py uninstall` |
+| openSUSE Tumbleweed | `python3.13 packaging/source.py install` | `python3.13 packaging/source.py uninstall` |
+| Other compatible Linux desktops | `python3 packaging/source.py install` | `python3 packaging/source.py uninstall` |
 
 The source installer creates a private Python environment and adds DrakoWave to the applications menu. Both installation methods preserve playlists, settings and media on removal.
 

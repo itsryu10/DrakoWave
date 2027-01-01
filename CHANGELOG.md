@@ -1,6 +1,6 @@
 # Changelog
 
-## DrakoWave v0.2.3 RC2 (unreleased)
+## DrakoWave v0.2.3 RC2
 
 - Install from source in an isolated Python environment with a per-user launcher and menu icon. See the [distribution guide](docs/SOURCE.md).
 - Handle the loadfile argument layouts used by mpv 0.37 and newer releases.
