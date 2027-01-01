@@ -22,7 +22,7 @@ def hdr(stream):
     return " / ".join(modes) or transfer or "n/d"
 
 
-def describe(p, info):
+def describe(p, info, renderer=None):
     def get(key):
         try:
             return getattr(p, key)
@@ -57,10 +57,13 @@ def describe(p, info):
                   tr("Pixel / bit / primarie / matrice   ") + show(video.get("pix_fmt") or v.get("pixelformat"), video.get("depth") or video.get("bits_per_raw_sample") or v.get("plane-depth"), v.get("primaries"), v.get("colormatrix")),
                   tr("Segnale sorgente   ") + hdr(video),
                   tr("Decoder (pixel / curva)   ") + show(decoded.get("pixelformat"), decoded.get("gamma")),
-                  "Renderer   " + show(get("current_vo"), "OpenGL" if get("current_vo") == "libmpv" else None),
+                  "Renderer   " + show(get("current_vo"), renderer or "OpenGL" if get("current_vo") == "libmpv" else None),
                   tr("Filtri video   ") + show(", ".join(f.get("name", "") for f in get("vf") or []) or tr("nessuno")),
                   tr("Conversione   ") + mode,
                   tr("Obiettivo renderer (primarie / curva)   ") + show(target.get("primaries"), destination), tr("Tone mapping configurato   ") + show(get("tone_mapping")),
+                  "hwdec   " + show(get("hwdec")),
+                  "hwdec-current   " + show(hw),
+                  "video-codec   " + show(get("video_codec")),
                   tr("Decodifica   ") + show("software" if hw == "no" else hw),
                   tr("Persi (decoder / uscita)   ") + show(get("decoder_frame_drop_count"), get("frame_drop_count")),
                   tr("Scarto A/V (s)   ") + show(get("avsync"))]
@@ -151,7 +154,7 @@ class Diagnostics(QDialog):
                     pass
 
             QThreadPool.globalInstance().start(poll)
-        text = describe(w.p, self.info) + tr("\nSink audio   ") + self.endpoint
+        text = describe(w.p, self.info, getattr(w.vw, "gl_renderer", None)) + tr("\nSink audio   ") + self.endpoint
         if w._playing_video:
             screen = w.video.screen()
             hdr_state = self.desktop[1] if self.desktop[0] == screen.name() else "n/d"

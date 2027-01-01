@@ -18,6 +18,12 @@ class PlaybackMixin:
     def _mpv(self):
         locale.setlocale(locale.LC_NUMERIC, "C")
         self.p = mpv.MPV(vo="libmpv", hwdec="auto-safe", keep_open="no", input_default_bindings=False, input_vo_keyboard=False)
+        # Let mpv probe the available hardware for each stream and retry in
+        # software after decoder errors. Older mpv builds keep their default.
+        try:
+            self.p.hwdec_software_fallback = 3
+        except (AttributeError, ValueError, mpv.PropertyUnavailableError):
+            pass
         from PyQt6.QtWidgets import QApplication
         if QApplication.platformName() in ("wayland", "xcb", "wayland-egl"):
             # Create the render context before the first load, even for a hidden window.

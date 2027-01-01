@@ -26,6 +26,13 @@ class VideoSurface(QOpenGLWidget):
         if self.engine is None:
             return
         context = self.context()
+        # Read GL_RENDERER while Qt has made the selected system context current.
+        import ctypes
+        address = context.getProcAddress(b"glGetString")
+        self.gl_renderer = ""
+        if address:
+            get_string = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_uint)(int(address))
+            self.gl_renderer = (get_string(0x1F01) or b"").decode(errors="replace")
         self.proc = mpv.MpvGlGetProcAddressFn(
             lambda _, name: int(context.getProcAddress(name) or 0))
         self.renderer = mpv.MpvRenderContext(

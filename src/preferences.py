@@ -63,7 +63,7 @@ class Preferences(QDialog):
                     "HDMI · Dolby e DTS HD": "ac3,eac3,truehd,dts,dts-hd"})
         self.form.addRow(QLabel("Solo con ricevitore compatibile. Può escludere volume ed effetti."))
         self.page("Video")
-        self.choice("Accelerazione hardware", "hwdec", {"Automatica": "auto-safe", "VA-API con copia": "vaapi-copy", "Disattivata": "no"})
+        self.choice("Accelerazione hardware", "hwdec", {"Automatica": "auto-safe", "VA-API con copia": "vaapi-copy", "NVDEC": "nvdec", "NVDEC (copy)": "nvdec-copy", "Disattivata": "no"})
         self.choice("Curva di uscita", "target_trc", {"Automatica": "auto", "SDR · BT.1886": "bt.1886"})
         self.choice("Tone mapping", "tone_mapping", {"Automatico": "auto", "BT.2390": "bt.2390", "Reinhard": "reinhard"})
         self.choice("Sincronizzazione", "video_sync", {"Audio": "audio", "Schermo · salta fotogrammi": "display-vdrop"})

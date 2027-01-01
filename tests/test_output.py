@@ -44,3 +44,16 @@ class OutputTests(unittest.TestCase):
         self.assertEqual((w.p.audio_device, w.p.audio_spdif), ("auto", ""))
         PlaybackMixin._route_audio(w, [{"name": "dac"}])
         self.assertEqual((w.p.audio_device, w.p.audio_spdif), ("dac", "ac3"))
+
+    def test_requested_and_active_decoder_are_distinct(self):
+        from diagnostics import describe
+        from types import SimpleNamespace
+        p = SimpleNamespace(current_vo="libmpv", hwdec="auto-safe")
+        for backend in ("nvdec", "vaapi", "no"):
+            p.hwdec_current = backend
+            report = describe(p, {"video": {"index": 1}}, "test GPU")
+            self.assertIn("test GPU", report)
+            self.assertIn("hwdec   auto-safe", report)
+            self.assertIn("hwdec-current   " + backend, report)
+            if backend == "no":
+                self.assertIn("software", report)
