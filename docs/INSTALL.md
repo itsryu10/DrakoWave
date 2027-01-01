@@ -1,8 +1,7 @@
 # Arch Linux and CachyOS
 
-Use a fully updated desktop system with OpenGL and working audio. Download
-[DrakoWave.pkg.tar.zst](https://github.com/itsryu10/DrakoWave/releases/download/v0.2.3-beta-rc1/DrakoWave.pkg.tar.zst)
-from the official prerelease. Compare `sha256sum DrakoWave.pkg.tar.zst`
+Use a fully updated desktop system with OpenGL and working audio. Obtain
+`DrakoWave.pkg.tar.zst` from the release assets. Compare `sha256sum DrakoWave.pkg.tar.zst`
 with the release notes. The package is unsigned. Keep your system signature
 policy intact if it requires signed local packages.
 

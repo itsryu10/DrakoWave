@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/DrakoWave-logo.png" width="180" alt="DrakoWave dragon"></p>
 <h1 align="center">DrakoWave</h1>
-<p align="center">A customizable Linux player for local music and video. The interface is in Italian.</p>
+<p align="center">A customizable Linux player for local music and video. Choose English or Italian in Settings.</p>
 
 ## Music and video
 
@@ -11,11 +11,11 @@ Browse albums by cover, search your music and video folders separately, or press
 - **Music** — Shuffle a queue, repeat a track or use desktop media controls.
 - **Video** — Choose audio tracks and subtitles in a dedicated window. Press **F** for full screen.
 - **Playlists and covers** — Create, duplicate and export playlists. DrakoWave remembers the selected track in each list and displays embedded artwork or nearby cover files. Online lookup is optional.
-- **Android and iOS** — Open **Dispositivi** to browse accessible media in read-only mode. Unlock your phone and allow file transfer or trust the computer. Access depends on the device and available USB tools.
+- **Android and iOS** — Open **Devices** to browse accessible media in read-only mode. Unlock your phone and allow file transfer or trust the computer. Access depends on the device and available USB tools.
 
 ## Four skins
 
-Choose a layout under **Aspetto**, adjust its colors and transparency, and save your own palette.
+Choose a layout under **Appearance**, adjust its colors and transparency, and save or share your palette as JSON. Long titles scroll automatically unless you turn scrolling off.
 
 <table>
 <tr><th>Vetro</th><th>iPod Classic</th><th>iPod Nano</th></tr>

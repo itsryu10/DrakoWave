@@ -1,5 +1,12 @@
 # Changelog
 
+## DrakoWave v0.2.3 RC2 (unreleased)
+
+- Switch between English and Italian during playback. Browse settings by category and hover over controls for help.
+- Customize skin colors independently, share presets as JSON and scroll long titles.
+- Inspect the active renderer, decoder and dropped frames in Diagnostics.
+- Recognize release candidate tags on the Beta channel even when GitHub marks a release as regular.
+
 ## v0.2.3-beta RC1
 
 - Ship a native Pacman package with system dependencies, desktop integration and optional phone tools. Retire the per-user installer and experimental AppImage scripts.

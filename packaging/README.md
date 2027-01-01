@@ -22,5 +22,12 @@ Use `PYTHONPATH=src python tests/check_video.py` for video integration.
 Before publishing, test installation, updates and removal in a disposable
 system with a fresh home and a copy of an earlier profile. Check the menu,
 icons, command path and database integrity. Publish the exact source tag.
-[GitHub excludes prereleases from Latest](https://docs.github.com/en/rest/releases/releases#create-a-release).
-Keep explicit release and asset links in the README.
+
+For DrakoWave v0.2.3 RC2 use tag `v0.2.3-rc2` and package version
+`0.2.3rc2-1`. The update checker treats an RC tag as a candidate even
+on a regular GitHub release. Only the Beta channel includes candidates.
+The RC1 checker predates this tag format. Upgrade RC1 with Pacman.
+
+Publish only the native package alongside GitHub's two generated source
+archives. Keep checksums in release notes. Do not upload build directories
+or private test reports.
