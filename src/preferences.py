@@ -76,6 +76,7 @@ class Preferences(QDialog):
         self.check("Avvia la riproduzione al ripristino", "autoplay")
         self.dependent("resume", "autoplay")
         self.page("Aspetto")
+        self.check("Scorri titoli lunghi", "scroll_titles", True)
         self.skin = QComboBox()
         for key, theme in THEMES.items():
             self.skin.addItem(theme[0], key)
@@ -207,6 +208,10 @@ class Preferences(QDialog):
                 control.blockSignals(False)
                 QMessageBox.warning(self, "Opzione non disponibile", str(exc))
                 return
+        if key == "scroll_titles":
+            for label in (self.w.lt, self.w.bar.lt):
+                label.scroll = value
+                label.refresh()
         if key == "online_covers":
             self.w._online_covers(value)
         elif key == "tray" and getattr(self.w, "tray", None):

@@ -128,10 +128,13 @@ class TrackDelegate(QStyledItemDelegate):
 
 class TrackLabel(QLabel):
     """Keep full metadata for MPRIS and the tray while displaying one line."""
-    def __init__(self, value):
+    def __init__(self, value, scroll=False):
         super().__init__()
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setMinimumWidth(1)
+        self.scroll = scroll
+        self.motion = QTimer(self, interval=33)
+        self.motion.timeout.connect(self.update)
         self.setText(value)
 
     def setText(self, value):
@@ -146,13 +149,47 @@ class TrackLabel(QLabel):
         self.setText("")
 
     def refresh(self):
-        line = " ".join(self._full.splitlines())
+        self.line = line = " ".join(self._full.splitlines())
+        self.distance = self.fontMetrics().horizontalAdvance(line) - self.contentsRect().width()
+        self.start = time.monotonic()
+        if self.scroll and self.distance > 0 and self.isVisible():
+            self.motion.start()
+        else:
+            self.motion.stop()
+        self.update()
         super().setText(self.fontMetrics().elidedText(
             line, Qt.TextElideMode.ElideRight, self.contentsRect().width()))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
+
+    def hideEvent(self, event):
+        self.motion.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):
+        if not self.motion.isActive():
+            return super().paintEvent(event)
+        elapsed = (time.monotonic() - self.start) % (2.4 + self.distance / 36)
+        offset = min(self.distance, max(0, (elapsed - 1.2) * 36))
+        painter = QPainter(self)
+        rect = self.contentsRect()
+        painter.setClipRect(rect)
+        painter.setPen(self.palette().windowText().color())
+        painter.translate(-offset, 0)
+        painter.drawText(rect.adjusted(0, 0, self.distance, 0),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.line)
+        painter.end()
+
+
+class BarTitle(TrackLabel):
+    def text(self):
+        return QLabel.text(self)
 
 
 class Dial(QWidget):
@@ -188,7 +225,7 @@ class BarView(QWidget):
         self._label_keys = {}
         h = QHBoxLayout(self); h.setContentsMargins(16, 14, 18, 14); h.setSpacing(18)
         self.cov = QLabel(); self.cov.setFixedSize(150, 150); self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); h.addWidget(self.cov, alignment=Qt.AlignmentFlag.AlignTop)
-        mid = QVBoxLayout(); mid.setSpacing(4); self.lt = QLabel(); self.la = QLabel()
+        mid = QVBoxLayout(); mid.setSpacing(4); self.lt = BarTitle("", win.lt.scroll); self.la = QLabel()
         for l in (self.lt, self.la): l.setTextFormat(Qt.TextFormat.PlainText); l.setMinimumWidth(1); mid.addWidget(l)
         self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); mid.addStretch(); mid.addWidget(self.sl)
         self.times = QLabel(); mid.addWidget(self.times); mid.addStretch(); h.addLayout(mid, stretch=1)
@@ -208,6 +245,7 @@ class BarView(QWidget):
     def _move(self, v): self.win.sl.setValue(v); self.win._seek_to_val(v)
     def restyle(self):
         w = self.win; rgb = w._rgba; accent, on = w.th[5], w.th[6]
+        self._label_keys.clear()
         self.lt.setStyleSheet(f"color:{rgb(255)};font-size:20px;font-weight:bold;"); self.la.setStyleSheet(f"color:{rgb(190)};font-size:13px;")
         self.times.setStyleSheet(f"color:{rgb(170)};font-size:12px;")
         self.sl.setStyleSheet(w.sl.styleSheet()); self.vs.setStyleSheet(w.vs.styleSheet())
@@ -223,9 +261,12 @@ class BarView(QWidget):
         for mine, src in ((self.lt, w.lt), (self.la, w.la)):
             text = src.text()
             width = mine.contentsRect().width()
-            key = (text, width, mine.font(), mine.logicalDpiX())
+            key = (text, width, mine.logicalDpiX())
             if self._label_keys.get(mine) != key:
-                _set_text(mine, mine.fontMetrics().elidedText(" ".join(text.splitlines()), Qt.TextElideMode.ElideRight, width))
+                if mine is self.lt:
+                    mine.setText(text)
+                else:
+                    _set_text(mine, mine.fontMetrics().elidedText(" ".join(text.splitlines()), Qt.TextElideMode.ElideRight, width))
                 if mine.toolTip() != text:
                     mine.setToolTip(text)
                 self._label_keys[mine] = key
@@ -336,7 +377,7 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
         self.cov.setAlignment(Qt.AlignmentFlag.AlignCenter); cl.addWidget(self.cov); self.stage.addWidget(cw)
         self.vw = VideoSurface()
         lay.addWidget(self.stage, stretch=1)
-        self.lt = TrackLabel("Nessun file"); self.la = TrackLabel("Apri o trascina un file"); self.lb = TrackLabel("")
+        self.lt = TrackLabel("Nessun file", self.prefs.get("scroll_titles", True)); self.la = TrackLabel("Apri o trascina un file"); self.lb = TrackLabel("")
         for l in (self.lt, self.la, self.lb): l.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.addWidget(l)
         self.sl = QSlider(Qt.Orientation.Horizontal); self.sl.setRange(0, 1000); self.sl.setCursor(Qt.CursorShape.PointingHandCursor); self.sl.installEventFilter(self); self.sl.setToolTip("Avanzamento")
         self.sl.sliderPressed.connect(lambda: setattr(self, "_seek", True)); self.sl.sliderMoved.connect(self._seek_to_val); self.sl.sliderReleased.connect(self._seek_rel); lay.addWidget(self.sl)
@@ -935,6 +976,10 @@ class MediaPlayer(PlaybackMixin, MprisMixin, TrayMixin, QMainWindow):
 
     def _prog(self):
         if self._closing or self._seek: return
+        if not self._loaded and not self.video.isVisible():
+            self._sync_mpris()
+            if not getattr(self, "tray", None):
+                return
         self._checkpoint()
         try: pos, dur = (self.p.time_pos, self.p.duration) if self._loaded else (None, None)
         except Exception: pos, dur = None, None

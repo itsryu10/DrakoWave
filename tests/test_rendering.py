@@ -461,3 +461,22 @@ class RenderingTests(unittest.TestCase):
                                 self.assertGreaterEqual(y - bottom, 4)
                                 bottom = y + widget.height()
                                 self.assertLessEqual(bottom, w.height())
+
+    def test_title_motion_visibility(self):
+        w = self.win
+        w.show()
+        for skin in player.THEMES:
+            w._on_theme_changed(skin)
+            w.lt.setText("W" * 10000)
+            self.app.processEvents()
+            w.bar.sync()
+            label = w.bar.lt if skin == "barra" else w.lt
+            self.assertTrue(label.motion.isActive())
+            label.scroll = False
+            label.refresh()
+            self.assertFalse(label.motion.isActive())
+            label.scroll = True
+            label.setText("A")
+            self.assertFalse(label.motion.isActive())
+        w.hide()
+        self.assertFalse(w.lt.motion.isActive() or w.bar.lt.motion.isActive())
