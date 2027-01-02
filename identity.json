@@ -1,0 +1,7 @@
+{
+  "endpoint": "https://itsryu10.github.io/DrakoWave/",
+  "manifest_key_sha256": "58e555964dd79f738ec77347ffaea97820019d203b63ccca1c6ebcdbc5919269",
+  "openpgp": "32128ED177EE8C015E2C2CFEEF350BE412A7D1DA",
+  "purpose": "endpoint-identity",
+  "repo": "itsryu10/DrakoWave"
+}
